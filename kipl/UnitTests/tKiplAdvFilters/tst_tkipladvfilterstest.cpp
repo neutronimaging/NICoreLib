@@ -10,12 +10,12 @@
 #include <base/KiplException.h>
 
 
-class TKiplAdvFiltersTest : public QObject
+class TAdvancedFiltersTest : public QObject
 {
     Q_OBJECT
 
 public:
-    TKiplAdvFiltersTest();
+    TAdvancedFiltersTest();
 
 private Q_SLOTS:
     void HistogramBin_ctor();
@@ -26,11 +26,11 @@ private Q_SLOTS:
 
 };
 
-TKiplAdvFiltersTest::TKiplAdvFiltersTest()
+TAdvancedFiltersTest::TAdvancedFiltersTest()
 {
 }
 
-void TKiplAdvFiltersTest::HistogramBin_ctor()
+void TAdvancedFiltersTest::HistogramBin_ctor()
 {
     akipl::HistogramBin bin;
     QCOMPARE(bin.cnt,0UL);
@@ -63,7 +63,7 @@ void TKiplAdvFiltersTest::HistogramBin_ctor()
     QCOMPARE(bin4.local_avg,bin.local_avg);
 }
 
-void TKiplAdvFiltersTest::HistogramBin_container()
+void TAdvancedFiltersTest::HistogramBin_container()
 {
     std::vector<akipl::HistogramBin> vec(3);
 
@@ -90,7 +90,7 @@ void TKiplAdvFiltersTest::HistogramBin_container()
     QCOMPARE(vec[1].bin,vec2[1].bin);
 }
 
-void TKiplAdvFiltersTest::NLMeans_WindowEnum()
+void TAdvancedFiltersTest::NLMeans_WindowEnum()
 {
     QCOMPARE(enum2string(akipl::NonLocalMeans::NLMwindows::NLM_window_sum),std::string("NLM_window_sum"));
     QCOMPARE(enum2string(akipl::NonLocalMeans::NLMwindows::NLM_window_avg),std::string("NLM_window_avg"));
@@ -99,12 +99,12 @@ void TKiplAdvFiltersTest::NLMeans_WindowEnum()
 //    QVERIFY_EXCEPTION_THROWN(enum2string(static_cast<akipl::NonLocalMeans::NLMwindows>(100000)),kipl::base::KiplException);
 }
 
-void TKiplAdvFiltersTest::NLMeans_AlgorithmEnum()
+void TAdvancedFiltersTest::NLMeans_AlgorithmEnum()
 {
 
 }
 
-void TKiplAdvFiltersTest::NLMeans_process()
+void TAdvancedFiltersTest::NLMeans_process()
 {
     QSKIP("Development test");
     kipl::base::TImage<float,2> img, res;
