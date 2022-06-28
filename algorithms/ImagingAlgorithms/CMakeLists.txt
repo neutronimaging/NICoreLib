@@ -40,7 +40,7 @@ set(INC_FILES
   include/averageimage.h  
   include/piercingpointestimator.h  
   include/ReferenceImageCorrection.h  
-  include/projectionseriescorrection.h
+  include/ReplaceUnderexposed.h
   include/tomocenter.h
   include/normalizeimage.h
 )
@@ -58,7 +58,7 @@ set(SRC_FILES
   src/averageimage.cpp  
   src/piercingpointestimator.cpp  
   src/ReferenceImageCorrection.cpp  
-  src/projectionseriescorrection.cpp
+  src/ReplaceUnderexposed.cpp
   src/tomocenter.cpp  
   src/normalizeimage.cpp
 )
