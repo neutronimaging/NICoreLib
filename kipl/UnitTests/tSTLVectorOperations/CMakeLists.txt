@@ -5,8 +5,8 @@ project(tSTLVectorOperations LANGUAGES CXX)
 
 enable_testing()
 
-find_package(QT NAMES Qt6 Qt5 COMPONENTS Test REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Test REQUIRED)
+find_package(QT NAMES Qt6 COMPONENTS Test REQUIRED)
+find_package(Qt6 COMPONENTS Test REQUIRED)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -25,8 +25,18 @@ include_directories(
 #    ../../../../ExternalDependencies/macos/include/nexus
     )
 
+set(SRC_FILES,
+    tst_stlvecoperations.cpp)
+
 add_executable(${TARGET_NAME} tst_stlvecoperations.cpp)
+
 add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
 
-target_link_libraries(${TARGET_NAME} PRIVATE Qt${QT_VERSION_MAJOR}::Test)
+target_link_libraries(${TARGET_NAME}
+    PRIVATE
+        Qt6::Test
+        kipl
+    )
 
+install(TARGETS ${TARGET_NAME} DESTINATION ${CMAKE_INSTALL_PREFIX}/tests
+        LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/applications/${TARGET_NAME}.app/Contents/Frameworks)
