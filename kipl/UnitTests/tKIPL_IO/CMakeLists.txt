@@ -22,10 +22,10 @@ include_directories(
     ../../../../../ExternalDependencies/macos/include
     )
 
-set(SRC_FILES,
-    tst_tkipl_iotest.cpp)
+set(SRC_FILES
+    tst_kipl_io.cpp)
 
-add_executable(${TARGET_NAME} tst_tkipl_iotest.cpp)
+add_executable(${TARGET_NAME} ${SRC_FILES})
 
 target_link_libraries(${TARGET_NAME}
     PRIVATE
