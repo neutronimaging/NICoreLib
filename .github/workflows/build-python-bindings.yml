@@ -1,0 +1,112 @@
+# Builds the NICoreLib python bindings (imgalg, advfilters, imgio) on Windows,
+# Linux and macOS for several Python versions and runs the pytest smoke tests in
+# python/tests. The C++ unit tests run in build-core.yml.
+name: Build python bindings
+
+env:
+  CONAN_HOME: ${{ github.workspace }}/Cache/ # Used by the built-in GH cache action to cache conan dependencies
+  CMAKE_POLICY_VERSION_MINIMUM: 3.5 # armadillo 12.6.4 does not configure with CMake 4 otherwise
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - 'master'
+  push:
+    branches:
+      - 'master'
+
+jobs:
+  build:
+    name: Python ${{ matrix.python }} bindings on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04, macos-14]
+        python: ['3.11', '3.12', '3.13']
+        include:
+          - os: windows-2022
+            profile: profiles/windows_msvc_17_release
+            module_dir: build-NICoreLib/bin/Release
+          - os: ubuntu-22.04
+            profile: profiles/linux_gcc_11_release
+            module_dir: build-NICoreLib/Release/lib
+          - os: macos-14
+            profile: profiles/macos_arm_clang_15_release
+            module_dir: build-NICoreLib/Release/lib
+
+    steps:
+    - name: Checkout NICoreLib source code
+      uses: actions/checkout@v6
+      with:
+        path: NICoreLib
+        fetch-depth: 0
+
+    - name: Checkout neutronimaging/TestData
+      uses: actions/checkout@v6
+      with:
+        repository: neutronimaging/TestData
+        path: TestData
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python }}
+
+      # Make CMake's FindPython3 pick the interpreter from setup-python
+    - name: Point CMake to the selected Python
+      shell: bash
+      run: echo "Python3_ROOT_DIR=${pythonLocation}" >> "$GITHUB_ENV"
+
+    - name: Conan installation
+      uses: turtlebrowser/get-conan@main
+
+    - name: Using the builtin GitHub Cache Action for .conan
+      uses: actions/cache@v5
+      with:
+        path: ${{ env.CONAN_HOME }}
+        key: ${{ runner.os }}-${{ runner.arch }}-conan-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-conan-
+
+    - name: Install sse2neon
+      # Needed to compile ARM programs and not currently available on Conan
+      if: ${{ runner.os == 'macOS' && runner.arch == 'ARM64' }}
+      run: brew install sse2neon
+
+    - name: Build with Conan
+      working-directory: NICoreLib
+      shell: bash
+      run: |
+        conan build . --profile:all ${{ matrix.profile }} --build=missing \
+          -c tools.cmake.cmaketoolchain:extra_variables="{'BUILD_TESTS': 'OFF', 'BUILD_PYTHON': 'ON'}"
+
+    - name: Amend shared libraries runpaths
+      if: ${{ runner.os == 'Linux' }}
+      working-directory: build-NICoreLib/Release/lib
+      shell: bash
+      run: |
+        sudo apt-get install -y patchelf
+        patchelf --set-rpath '$ORIGIN' *.so*
+
+    - name: Install test requirements
+      run: python -m pip install numpy pytest
+
+    - name: Test python bindings
+      shell: bash
+      env:
+        NICORELIB_MODULE_PATH: ${{ github.workspace }}/${{ matrix.module_dir }}
+        NICORELIB_TESTDATA: ${{ github.workspace }}/TestData
+      run: python -m pytest -v NICoreLib/python/tests
+
+    - name: Save python modules
+      uses: actions/upload-artifact@v4
+      with:
+        name: NICoreLib-python${{ matrix.python }}-${{ runner.os }}-${{ runner.arch }}
+        path: |
+          ${{ matrix.module_dir }}/*cpython*
+          ${{ matrix.module_dir }}/*.pyd
+          ${{ matrix.module_dir }}/*.dll
+          ${{ matrix.module_dir }}/*.so*
+          ${{ matrix.module_dir }}/*.dylib

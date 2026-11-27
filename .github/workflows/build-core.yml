@@ -1,0 +1,131 @@
+# Builds the NICoreLib C++ libraries and runs the Qt6::Test based unit tests (ctest)
+# on Windows, Linux and macOS. The python bindings are built and tested in
+# build-python-bindings.yml.
+name: Build core library
+
+env:
+  CONAN_HOME: ${{ github.workspace }}/Cache/ # Used by the built-in GH cache action to cache conan dependencies
+  CMAKE_POLICY_VERSION_MINIMUM: 3.5 # armadillo 12.6.4 does not configure with CMake 4 otherwise
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - 'master'
+  push:
+    branches:
+      - 'master'
+
+jobs:
+  build:
+    name: Core library on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Set fail-fast to false to ensure that feedback is delivered for all matrix combinations.
+      fail-fast: false
+
+      # 1. <Windows, Release, 2022 MSVC compiler toolchain>
+      # 2. <Ubuntu 22.04, Release, GCC 11 compiler toolchain>
+      # 3. <MacOS 14 with arm64 arch, Release, Clang 15 compiler toolchain>
+      matrix:
+        include:
+          - os: windows-2022
+            profile: profiles/windows_msvc_17_release
+            build_type: Release
+            build_root: build-NICoreLib
+          - os: ubuntu-22.04
+            profile: profiles/linux_gcc_11_release
+            build_type: Release
+            build_root: build-NICoreLib/Release
+          - os: macos-14
+            profile: profiles/macos_arm_clang_15_release
+            build_type: Release
+            build_root: build-NICoreLib/Release
+
+    steps:
+    - name: Checkout NICoreLib source code
+      uses: actions/checkout@v6
+      with:
+        path: NICoreLib
+        fetch-depth: 0
+
+      # The unit tests read images from ../TestData relative to the build folder
+    - name: Checkout neutronimaging/TestData
+      uses: actions/checkout@v6
+      with:
+        repository: neutronimaging/TestData
+        path: TestData
+
+      # Only QtCore and QtTest are needed (unit tests)
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '6.8.2'
+        dir: '${{ github.workspace }}'
+        install-deps: 'true'
+
+    - name: Set QTPATH environment variable
+      shell: bash
+      run: echo "QTPATH=${{ env.QT_ROOT_DIR }}" >> "$GITHUB_ENV"
+
+    - name: Conan installation
+      uses: turtlebrowser/get-conan@main
+
+    - name: Using the builtin GitHub Cache Action for .conan
+      uses: actions/cache@v5
+      with:
+        path: ${{ env.CONAN_HOME }}
+        key: ${{ runner.os }}-${{ runner.arch }}-conan-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-conan-
+
+    - name: Install sse2neon
+      # Needed to compile ARM programs and not currently available on Conan
+      if: ${{ runner.os == 'macOS' && runner.arch == 'ARM64' }}
+      run: brew install sse2neon
+
+    - name: Build with Conan
+      working-directory: NICoreLib
+      shell: bash
+      run: |
+        conan build . --profile:all ${{ matrix.profile }} --build=missing \
+          -c tools.cmake.cmaketoolchain:extra_variables="{'BUILD_TESTS': 'ON', 'BUILD_PYTHON': 'OFF'}"
+
+    - name: Amend shared libraries runpaths
+      if: ${{ runner.os == 'Linux' }}
+      working-directory: build-NICoreLib/Release/lib
+      shell: bash
+      run: |
+        sudo apt-get install -y patchelf
+        patchelf --set-rpath '$ORIGIN' *.so*
+
+    - name: Test
+      id: tests
+      working-directory: ${{ matrix.build_root }}
+      shell: bash
+      run: ctest --build-config ${{ matrix.build_type }} --output-on-failure
+
+    - name: Archive test results
+      if: ${{ failure() && steps.tests.outcome == 'failure' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: NICoreLib-${{ runner.os }}-${{ runner.arch }}-test-results
+        path: ${{ matrix.build_root }}/Testing
+
+    - name: Save build artifact Windows
+      if: ${{ runner.os == 'Windows' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: NICoreLib-${{ runner.os }}-${{ runner.arch }}
+        path: |
+          ${{ matrix.build_root }}/bin/Release/*.dll
+          ${{ matrix.build_root }}/lib/Release/*.lib
+
+    - name: Save build artifact Linux and macOS
+      if: ${{ runner.os != 'Windows' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: NICoreLib-${{ runner.os }}-${{ runner.arch }}
+        path: |
+          ${{ matrix.build_root }}/lib/*.so*
+          ${{ matrix.build_root }}/lib/*.dylib
