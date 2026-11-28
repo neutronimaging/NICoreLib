@@ -17,6 +17,11 @@ class NICoreLibRecipe(ConanFile):
         # (driver/level3/syrk_kernel.c), which MSVC does not compile.
         if self.settings.os != "Windows":
             self.options["openblas"].dynamic_arch = True
+        # OpenBLAS compiles its non-kernel code (LAPACK, drivers) for TARGET, which defaults to
+        # the CPU of the build machine even with DYNAMIC_ARCH. Pin it to an AVX2 baseline so a
+        # package built on a newer CPU (e.g. AVX-512) runs on any x86_64 runner (SIGILL otherwise).
+        if self.settings.arch == "x86_64":
+            self.options["openblas"].target = "HASWELL"
 
     def requirements(self):
         self.requires("zlib/[1.3.1]")

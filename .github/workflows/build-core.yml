@@ -118,6 +118,12 @@ jobs:
           echo "::group::$t ($exe)"
           "$exe" -o "Testing/$t.txt,txt" || echo "$t exited with $?"
           cat "Testing/$t.txt" || true
+          # Run it once more like ctest does: from the test's build directory, stdout piped
+          dir=$(find core -type d -name "$t" | head -1)
+          if [ -n "$dir" ]; then
+            echo "--- $t in $dir with piped stdout:"
+            (cd "$dir" && { "$OLDPWD/$exe" 2>&1 | tail -40; echo "$t exit code ${PIPESTATUS[0]}"; } || true)
+          fi
           echo "::endgroup::"
         done
 
