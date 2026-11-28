@@ -105,6 +105,22 @@ jobs:
       shell: bash
       run: ctest --build-config ${{ matrix.build_type }} --output-on-failure
 
+      # ctest captures no output from the Qt tests on Windows, so rerun each failed
+      # test with a Qt text log in Testing/ (archived below) and print it here.
+    - name: Rerun failed tests with Qt log
+      if: ${{ failure() && steps.tests.outcome == 'failure' }}
+      working-directory: ${{ matrix.build_root }}
+      shell: bash
+      run: |
+        for t in $(cut -d: -f2 Testing/Temporary/LastTestsFailed.log); do
+          exe=$(find bin -type f \( -name "$t" -o -name "$t.exe" \) | head -1)
+          if [ -z "$exe" ]; then echo "::warning::executable for $t not found"; continue; fi
+          echo "::group::$t ($exe)"
+          "$exe" -o "Testing/$t.txt,txt" || echo "$t exited with $?"
+          cat "Testing/$t.txt" || true
+          echo "::endgroup::"
+        done
+
     - name: Archive test results
       if: ${{ failure() && steps.tests.outcome == 'failure' }}
       uses: actions/upload-artifact@v6
