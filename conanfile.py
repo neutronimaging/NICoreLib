@@ -8,12 +8,15 @@ from io import StringIO
 class NICoreLibRecipe(ConanFile):
     name = "nicorelib"
     settings = "os", "compiler", "build_type", "arch"
-    default_options = {
-        "*:shared": True,
+    default_options = {"*:shared": True}
+
+    def configure(self):
         # Without DYNAMIC_ARCH OpenBLAS is tuned to the CPU of the machine that built it; a
         # cached package then crashes with SIGILL on CI runners with an older CPU.
-        "openblas/*:dynamic_arch": True,
-    }
+        # Not on Windows: with DYNAMIC_ARCH OpenBLAS uses variable-length arrays
+        # (driver/level3/syrk_kernel.c), which MSVC does not compile.
+        if self.settings.os != "Windows":
+            self.options["openblas"].dynamic_arch = True
 
     def requirements(self):
         self.requires("zlib/[1.3.1]")
