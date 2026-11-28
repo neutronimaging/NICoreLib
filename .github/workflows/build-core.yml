@@ -27,7 +27,7 @@ jobs:
 
       # 1. <Windows, Release, 2022 MSVC compiler toolchain>
       # 2. <Ubuntu 22.04, Release, GCC 11 compiler toolchain>
-      # 3. <MacOS 14 with arm64 arch, Release, Clang 15 compiler toolchain>
+      # 3. <MacOS 15 with arm64 arch, Release, Apple Clang 17 (Xcode 16.4) compiler toolchain>
       matrix:
         include:
           - os: windows-2022
@@ -38,8 +38,8 @@ jobs:
             profile: profiles/linux_gcc_11_release
             build_type: Release
             build_root: build-NICoreLib/Release
-          - os: macos-14
-            profile: profiles/macos_arm_clang_15_release
+          - os: macos-15
+            profile: profiles/macos_arm_clang_17_release
             build_type: Release
             build_root: build-NICoreLib/Release
 

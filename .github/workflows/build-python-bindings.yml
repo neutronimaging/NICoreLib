@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-22.04, macos-14]
+        os: [windows-2022, ubuntu-22.04, macos-15]
         python: ['3.11', '3.12', '3.13']
         include:
           - os: windows-2022
@@ -33,8 +33,8 @@ jobs:
           - os: ubuntu-22.04
             profile: profiles/linux_gcc_11_release
             module_dir: build-NICoreLib/Release/lib
-          - os: macos-14
-            profile: profiles/macos_arm_clang_15_release
+          - os: macos-15
+            profile: profiles/macos_arm_clang_17_release
             module_dir: build-NICoreLib/Release/lib
 
     steps:
