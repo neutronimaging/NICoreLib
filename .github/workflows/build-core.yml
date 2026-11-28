@@ -107,14 +107,14 @@ jobs:
 
     - name: Archive test results
       if: ${{ failure() && steps.tests.outcome == 'failure' }}
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: NICoreLib-${{ runner.os }}-${{ runner.arch }}-test-results
         path: ${{ matrix.build_root }}/Testing
 
     - name: Save build artifact Windows
       if: ${{ runner.os == 'Windows' }}
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: NICoreLib-${{ runner.os }}-${{ runner.arch }}
         path: |
@@ -123,7 +123,7 @@ jobs:
 
     - name: Save build artifact Linux and macOS
       if: ${{ runner.os != 'Windows' }}
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: NICoreLib-${{ runner.os }}-${{ runner.arch }}
         path: |
