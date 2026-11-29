@@ -1,0 +1,227 @@
+# NICoreLib
+
+Core C++ libraries for neutron imaging: the image-processing library **kipl**, the imaging and
+quality-assurance algorithms, and the module and image-reader configuration used by the
+[imagingsuite](https://github.com/neutronimaging/imagingsuite) applications (MuhRec, ...). Python
+bindings (pybind11) expose the algorithms and the image reader.
+
+The code comes from `imagingsuite/core` and is built here on its own, with Conan for the C++
+dependencies, so that other projects can use it as a Conan package.
+
+## Contents
+
+| Library | Folder | Purpose |
+|---|---|---|
+| `kipl` | `kipl/kipl` | Image container `kipl::base::TImage`, I/O (TIFF, FITS, HDF5, ...), filters, morphology, segmentation, math, FFT, logging, thread pool |
+| `ImagingAlgorithms` | `algorithms/ImagingAlgorithms` | Image correction: averaging, normalization, spot cleaning, stripe filter, polynomial correction, centre of rotation, ... |
+| `AdvancedFilters` | `algorithms/AdvancedFilters` | Nonlinear diffusion, inverse scale space and non-local means filters |
+| `ImagingQAAlgorithms` | `algorithms/ImagingQAAlgorithms` | Quality assurance: ball and contrast phantoms, resolution and collimation estimates, profiles |
+| `ModuleConfig` | `modules/ModuleConfig` | Configuration and loading of processing modules (XML) |
+| `ReaderConfig` | `modules/ReaderConfig` | File sets, image readers and writers |
+
+| Python module | Folder | Wraps |
+|---|---|---|
+| `imgalg` | `algorithms/pyimgalg` | ImagingAlgorithms (AverageImage, MorphSpotClean, StripeFilter, NormalizeImage, TomoCenter, ...) |
+| `advfilters` | `algorithms/pyadvancedfilters` | AdvancedFilters (ISSfilter3D, NonLinDiffusionFilter2D/3D) |
+| `imgio` | `modules/pyimgio` | ReaderConfig (ImageReader, FileSet, buildFileList) |
+
+Other folders: `*/UnitTests` (Qt6::Test unit tests, run by ctest), `python/tests` (pytest smoke
+tests of the bindings), `profiles` (Conan profiles), `test_package` (Conan consumer check),
+`.github/workflows` (CI). `modules/ReaderGUI` needs QtAddons from imagingsuite and is not built here.
+
+Dependencies (from [ConanCenter](https://conan.io/center), see `conanfile.py`): armadillo,
+OpenBLAS, FFTW, libtiff, cfitsio, HDF5, libxml2, zlib, nlohmann_json, pybind11 (python modules),
+dirent (Windows), sse2neon (arm64). Qt 6 (QtCore, QtTest) is needed only for the unit tests.
+
+## Building
+
+The build uses Conan 2 and CMake; the build folder is `../build-NICoreLib` (next to the
+repository). Supported platforms and the profiles used in CI:
+
+| Platform | Compiler | Profile |
+|---|---|---|
+| Linux x86_64 (Ubuntu 22.04) | GCC 11 | `profiles/linux_gcc_11_release` |
+| Windows x86_64 | MSVC 2022 | `profiles/windows_msvc_17_release` |
+| macOS arm64 (CI) | Apple clang 17 (Xcode 16.4) | `profiles/macos_arm_clang_17_release` |
+| macOS arm64 (local) | installed Apple clang | `profiles/macos_arm_local_release` |
+
+Prerequisites:
+
+* a C++20 compiler matching the profile (GCC, MSVC or Xcode),
+* [pixi](https://pixi.sh) (recommended), or Python with Conan ≥ 2.33, CMake 3.30–4.4 and Ninja,
+* for the unit tests: Qt 6 with `QTPATH` pointing to it (e.g. `~/Qt/6.8.2/macos`), and
+  [TestData](https://github.com/neutronimaging/TestData) cloned next to this repository:
+
+```bash
+git clone https://github.com/neutronimaging/TestData.git ../TestData
+```
+
+### With pixi (recommended)
+
+`pixi.toml` provides the tools (Conan, CMake, Ninja, Python with NumPy and pytest; patchelf on
+Linux) from `pixi.lock` and the build tasks. The Conan profile is chosen per platform
+(`NICORELIB_PROFILE`); a task can be given another one as argument.
+
+```bash
+pixi run test             # build libraries, unit tests and python modules; run ctest and pytest
+pixi run build            # build only (libraries, unit tests, python modules)
+pixi run build-core       # libraries and unit tests, no python modules
+pixi run build-python     # libraries and python modules, no unit tests (no Qt needed)
+pixi run test-core        # build, then ctest
+pixi run test-python      # build, then pytest
+pixi run create-package   # Conan package nicorelib/<version> in the local Conan cache
+pixi run clean            # remove ../build-NICoreLib
+```
+
+The python modules are built for the Python of the pixi environment: the default environment uses
+the newest supported Python; `py311`, `py312` and `py313` pin a version:
+
+```bash
+pixi run -e py311 test-python
+pixi run build-python profiles/linux_gcc_11_release    # explicit profile
+```
+
+The libraries and modules end up in `../build-NICoreLib/Release/lib` (Linux, macOS) or
+`../build-NICoreLib/bin/Release` (Windows).
+
+### With Conan directly
+
+```bash
+conan build . --profile:all profiles/linux_gcc_11_release --build=missing \
+      -o "&:with_tests=True" -o "&:with_python=True"
+ctest --test-dir ../build-NICoreLib/Release --output-on-failure
+```
+
+* `with_tests` (default `False`) builds the Qt6::Test unit tests (needs `QTPATH`),
+* `with_python` (default `False`) builds the python modules; to choose the Python, add
+  `-c tools.cmake.cmaketoolchain:extra_variables="{'Python3_EXECUTABLE': '/path/to/python', 'Python_EXECUTABLE': '/path/to/python'}"`,
+* on Linux, the shared libraries copied into `lib/` get `$ORIGIN` runpaths with
+  `patchelf --set-rpath '$ORIGIN' *.so*` (done by the pixi tasks).
+
+To use the python modules from the build folder:
+
+```bash
+export PYTHONPATH=$PWD/../build-NICoreLib/Release/lib    # Windows: ..\build-NICoreLib\bin\Release
+python -c "import imgalg, advfilters, imgio"
+```
+
+## Using NICoreLib in other projects
+
+`conan create` (or `pixi run create-package`) makes a Conan package `nicorelib/<version>` with the
+six libraries and their headers (no unit tests, no python modules). The package has one component
+per library; each brings its dependencies with it.
+
+| CMake target | Requires |
+|---|---|
+| `nicorelib::kipl` | armadillo, OpenBLAS, FFTW, libtiff, cfitsio, HDF5, libxml2, zlib, nlohmann_json (+ dirent on Windows, sse2neon on arm64) |
+| `nicorelib::ModuleConfig` | kipl, libxml2 |
+| `nicorelib::ImagingAlgorithms` | kipl |
+| `nicorelib::AdvancedFilters` | kipl |
+| `nicorelib::ImagingQAAlgorithms` | kipl |
+| `nicorelib::ReaderConfig` | kipl, ImagingAlgorithms, libxml2 |
+
+### Version
+
+The package version comes from the git tags (`set_version` in `conanfile.py`):
+
+| Checkout | Version |
+|---|---|
+| on tag `v4.6.0` | `4.6.0` |
+| N commits after `v4.5.1` | `4.5.2-dev.N+g<commit>` (pre-release of the next patch version) |
+| no git or no tags | `project(NICoreLib VERSION ...)` in `CMakeLists.txt` |
+
+A release is a tag: `git tag v4.6.0 && git push --tags`. Version ranges such as
+`nicorelib/[>=4.5 <5]` resolve to releases only; development versions need the exact version or
+`include_prerelease` in the range. `conan create . --version x.y.z` sets a version explicitly.
+
+### Consumer project
+
+`conanfile.py` of the consumer:
+
+```python
+from conan import ConanFile
+from conan.tools.cmake import cmake_layout
+
+class MyApp(ConanFile):
+    settings = "os", "compiler", "build_type", "arch"
+    generators = "CMakeDeps", "CMakeToolchain"
+
+    def requirements(self):
+        self.requires("nicorelib/[>=4.5 <5]")
+
+    def layout(self):
+        cmake_layout(self)
+```
+
+`CMakeLists.txt`:
+
+```cmake
+find_package(NICoreLib REQUIRED CONFIG)
+add_executable(myapp main.cpp)
+target_link_libraries(myapp PRIVATE nicorelib::kipl nicorelib::ImagingAlgorithms)
+```
+
+The headers are included as in the NICoreLib sources, for example:
+
+```cpp
+#include <base/timage.h>          // kipl
+#include <averageimage.h>         // ImagingAlgorithms
+#include <readerconfig.h>         // ReaderConfig
+
+kipl::base::TImage<float, 2> img({512, 512});
+```
+
+`test_package/` is a complete, minimal example that links every component.
+
+### Getting the package
+
+**Locally:** create the package once in the local Conan cache; every project on the machine can
+then require it:
+
+```bash
+pixi run create-package                     # or: conan create . --profile:all <profile> --build=missing
+conan list "nicorelib/*"
+```
+
+**In CI (GitHub Actions), without a Conan server:** the consumer's workflow exports the recipe
+into its Conan cache, and `--build=missing` builds NICoreLib there the first time; caching the Conan
+home keeps the binaries for later runs.
+
+```yaml
+- uses: actions/checkout@v6
+  with:
+    repository: neutronimaging/NICoreLib
+    path: NICoreLib
+    ref: v4.5.1                              # tag, branch or commit
+    fetch-depth: 0                           # tags are needed for the version
+    token: ${{ secrets.NICORELIB_TOKEN }}    # if the repository is private
+- uses: actions/cache@v5
+  with:
+    path: ${{ env.CONAN_HOME }}
+    key: ${{ runner.os }}-conan-${{ hashFiles('conanfile.py') }}-nicorelib-v4.5.1
+    restore-keys: ${{ runner.os }}-conan-
+- run: conan export NICoreLib
+- run: conan build . --profile:all <profile> --build=missing
+```
+
+With a Conan remote (e.g. Artifactory), NICoreLib's CI would instead upload the package
+(`conan upload "nicorelib/*" -r <remote>`) and consumers would add the remote and install the
+binaries without building.
+
+## Continuous integration
+
+* `build-core.yml`: libraries and unit tests on Windows, Ubuntu and macOS (`pixi run build-core`,
+  `pixi run run-ctest`), then `pixi run create-package`, which also builds and runs
+  `test_package`. Failed Qt tests are rerun with a Qt log, and the logs are archived.
+* `build-python-bindings.yml`: python modules for Python 3.11, 3.12 and 3.13 on all three
+  platforms (`pixi run build-python`, `pixi run pytest`); the modules are archived as artifacts.
+
+Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan home.
+
+## Notes
+
+* OpenBLAS is built for a CPU baseline so that cached binaries run on any CI runner: x86_64 with
+  `TARGET=HASWELL` (AVX2), Linux and macOS with `DYNAMIC_ARCH`; local macOS builds use `VORTEX`
+  (OpenBLAS 0.3.30 with `DYNAMIC_ARCH` does not link with Apple clang 21).
+* CMake 4.5 breaks the FFTW 3.3.10 recipe build; `pixi.toml` keeps CMake below 4.5.
+* Licence: this repository has no licence file yet (imagingsuite is GPL-3.0; to be confirmed).
