@@ -1,7 +1,9 @@
 # define minimum cmake version
 cmake_minimum_required(VERSION 3.30)
 
-project(NICoreLib VERSION 4.3 LANGUAGES CXX)
+# The version is taken from the git tags (conanfile.py set_version, git describe below); this one is
+# only the fallback for source copies without git: keep it at the latest release tag.
+project(NICoreLib VERSION 4.5.1 LANGUAGES CXX)
 
 option(BUILD_TESTS "Build the Qt6::Test based unit tests" ON)
 option(BUILD_PYTHON "Build the pybind11 python modules" ON)
@@ -45,10 +47,12 @@ message("CMAKE_PREFIX_PATH is: ${CMAKE_PREFIX_PATH}")
 message("CMAKE_MODULE_PATH is: ${CMAKE_MODULE_PATH}")
 message("QTPATH is: $ENV{QTPATH}")
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG TRUE)
-find_package(Python3 COMPONENTS Interpreter Development.Module)
+if(BUILD_PYTHON)
+  find_package(Python3 COMPONENTS Interpreter Development.Module)
+  find_package(pybind11 REQUIRED)
+endif()
 
 find_package(Armadillo REQUIRED)
-find_package(pybind11 REQUIRED)
 find_package(libxml2 REQUIRED)
 find_package(OpenBLAS REQUIRED)
 find_package(TIFF REQUIRED)
@@ -75,7 +79,8 @@ elseif (APPLE)
   set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
   include_directories(${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
   if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
-    # sse2neon provides SSE intrinsics on ARM; installed via brew
+    # sse2neon provides SSE intrinsics on ARM. conanfile.py copies it from the Conan package to
+    # <lib folder>/sse2neon (an include directory, above); Homebrew's copy is only a fallback.
     find_path(SSE2NEON_INCLUDE_DIR sse2neon/sse2neon.h
       HINTS /opt/homebrew/include /usr/local/include)
     if(SSE2NEON_INCLUDE_DIR)
@@ -94,7 +99,7 @@ include_directories(
   ${PROJECT_SOURCE_DIR}/algorithms/ImagingAlgorithms/include
 )
 
-if("${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}" VERSION_LESS "3.5")
+if(BUILD_PYTHON AND "${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}" VERSION_LESS "3.5")
   message(
     FATAL_ERROR
       "Python v3 interpreter must be greater than or equal to 3.5. Found ${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}"

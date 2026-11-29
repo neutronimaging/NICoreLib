@@ -71,10 +71,6 @@ jobs:
         key: ${{ runner.os }}-${{ runner.arch }}-conan-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**') }}
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-conan-
 
-    - name: Install sse2neon
-      # Needed to compile ARM programs and not currently available on Conan
-      if: ${{ runner.os == 'macOS' && runner.arch == 'ARM64' }}
-      run: brew install sse2neon
 
       # build-python: conan build with BUILD_PYTHON=ON, BUILD_TESTS=OFF for this environment's
       # Python; on Linux it also sets $ORIGIN runpaths (patchelf from pixi)
