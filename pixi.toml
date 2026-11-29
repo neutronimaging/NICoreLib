@@ -75,9 +75,10 @@ NICORELIB_PYTHON = "%CONDA_PREFIX%\\python.exe"
 [tasks]
 # conan build with this environment's Python (Python3_EXECUTABLE for CMake, Python_EXECUTABLE for
 # pybind11's FindPython, so switching environments
-# re-targets the modules; r'' keeps Windows backslashes, Conan eval()s the value).
+# re-targets the modules). The toolchain reads the path with $ENV{} at configure time: written
+# literally, CMake would parse the backslashes of Windows paths as escapes ("Invalid character escape '\\a'").
 # profile defaults to NICORELIB_PROFILE (local profile); CI passes its own profile.
-conan-build = { cmd = "conan build . --profile:all {{ profile }} --build=missing -c tools.cmake.cmaketoolchain:extra_variables=\"{'BUILD_TESTS': '{{ tests }}', 'BUILD_PYTHON': 'ON', 'Python3_EXECUTABLE': r'$NICORELIB_PYTHON', 'Python_EXECUTABLE': r'$NICORELIB_PYTHON'}\"", args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }, { arg = "tests", default = "ON" }] }
+conan-build = { cmd = "conan build . --profile:all {{ profile }} --build=missing -c tools.cmake.cmaketoolchain:extra_variables=\"{'BUILD_TESTS': '{{ tests }}', 'BUILD_PYTHON': 'ON', 'Python3_EXECUTABLE': '\\$ENV{NICORELIB_PYTHON}', 'Python_EXECUTABLE': '\\$ENV{NICORELIB_PYTHON}'}\"", args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }, { arg = "tests", default = "ON" }] }
 # Libraries, Qt6::Test unit tests (needs QTPATH) and python modules
 build = { cmd = "echo build done", depends-on = [{ task = "conan-build", args = ["{{ profile }}", "ON"] }], args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }
 # Libraries and python modules only (no Qt needed); used by build-python-bindings.yml
