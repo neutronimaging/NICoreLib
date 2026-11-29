@@ -1,4 +1,4 @@
-# Pixi: development environment and task runner for NICoreLib (local use; CI does not use it yet).
+# Pixi: development environment and task runner for NICoreLib (local builds and build-python-bindings.yml).
 #   - provides the tools: Conan, CMake, Ninja, Python + NumPy + pytest,
 #   - runs the same `conan build` as .github/workflows/build-core.yml and build-python-bindings.yml.
 # Pixi does NOT provide the C++ libraries (Conan, conanfile.py), the C++ compiler (Xcode / MSVC /
@@ -11,6 +11,7 @@
 #
 #   pixi run test                 # build (C++ tests + python modules), ctest, pytest
 #   pixi run -e py311 test-python # python bindings for another Python version (py311, py312, py313)
+#   pixi run build-python profiles/linux_gcc_11_release   # python modules only, with a given profile
 #
 # After the first `pixi install`, commit the generated pixi.lock to pin every package version.
 
@@ -72,17 +73,22 @@ NICORELIB_TESTDATA = "%PIXI_PROJECT_ROOT%\\..\\TestData"
 NICORELIB_PYTHON = "%CONDA_PREFIX%\\python.exe"
 
 [tasks]
-# Builds the libraries, the Qt6::Test unit tests and the python modules for this environment's
-# Python (Python3_EXECUTABLE, so switching environments re-targets the modules).
-build = """conan build . --profile:all $NICORELIB_PROFILE --build=missing \
-  -c tools.cmake.cmaketoolchain:extra_variables="{'BUILD_TESTS': 'ON', 'BUILD_PYTHON': 'ON', 'Python3_EXECUTABLE': '$NICORELIB_PYTHON'}" """
+# conan build with this environment's Python (Python3_EXECUTABLE for CMake, Python_EXECUTABLE for
+# pybind11's FindPython, so switching environments
+# re-targets the modules; r'' keeps Windows backslashes, Conan eval()s the value).
+# profile defaults to NICORELIB_PROFILE (local profile); CI passes its own profile.
+conan-build = { cmd = "conan build . --profile:all {{ profile }} --build=missing -c tools.cmake.cmaketoolchain:extra_variables=\"{'BUILD_TESTS': '{{ tests }}', 'BUILD_PYTHON': 'ON', 'Python3_EXECUTABLE': r'$NICORELIB_PYTHON', 'Python_EXECUTABLE': r'$NICORELIB_PYTHON'}\"", args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }, { arg = "tests", default = "ON" }] }
+# Libraries, Qt6::Test unit tests (needs QTPATH) and python modules
+build = { cmd = "echo build done", depends-on = [{ task = "conan-build", args = ["{{ profile }}", "ON"] }], args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }
+# Libraries and python modules only (no Qt needed); used by build-python-bindings.yml
+build-python = { cmd = "echo build-python done", depends-on = [{ task = "conan-build", args = ["{{ profile }}", "OFF"] }], args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }
 test-core = { cmd = "ctest --test-dir $NICORELIB_BUILD_ROOT --build-config Release --output-on-failure", depends-on = ["build"] }
 test-python = { cmd = "python -m pytest -v python/tests", depends-on = ["build"] }
+pytest = "python -m pytest -v python/tests"   # without building first (CI)
 test = { depends-on = ["test-core", "test-python"] }
 clean = "rm -rf ../build-NICoreLib"
 
 # Linux: $ORIGIN runpaths on the shared libraries copied into lib/ (as in CI)
 [target.linux-64.tasks]
-fix-rpath = { cmd = "patchelf --set-rpath '$ORIGIN' *.so*", cwd = "../build-NICoreLib/Release/lib", depends-on = ["build"] }
-test-core = { cmd = "ctest --test-dir $NICORELIB_BUILD_ROOT --build-config Release --output-on-failure", depends-on = ["fix-rpath"] }
-test-python = { cmd = "python -m pytest -v python/tests", depends-on = ["fix-rpath"] }
+build = { cmd = "patchelf --set-rpath '$ORIGIN' *.so*", cwd = "../build-NICoreLib/Release/lib", depends-on = [{ task = "conan-build", args = ["{{ profile }}", "ON"] }], args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }
+build-python = { cmd = "patchelf --set-rpath '$ORIGIN' *.so*", cwd = "../build-NICoreLib/Release/lib", depends-on = [{ task = "conan-build", args = ["{{ profile }}", "OFF"] }], args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }

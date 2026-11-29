@@ -1,6 +1,8 @@
 # Builds the NICoreLib python bindings (imgalg, advfilters, imgio) on Windows,
 # Linux and macOS for several Python versions and runs the pytest smoke tests in
 # python/tests. The C++ unit tests run in build-core.yml.
+# Tools (Conan, CMake, Ninja, Python, NumPy, pytest) come from pixi.toml / pixi.lock; the pixi
+# environments py311, py312 and py313 provide the Python versions. Compilers come from the runner.
 name: Build python bindings
 
 env:
@@ -19,13 +21,16 @@ on:
 
 jobs:
   build:
-    name: Python ${{ matrix.python }} bindings on ${{ matrix.os }}
+    name: Python ${{ matrix.python.version }} bindings on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, ubuntu-22.04, macos-15]
-        python: ['3.11', '3.12', '3.13']
+        python:
+          - { version: '3.11', env: py311 }
+          - { version: '3.12', env: py312 }
+          - { version: '3.13', env: py313 }
         include:
           - os: windows-2022
             profile: profiles/windows_msvc_17_release
@@ -50,18 +55,14 @@ jobs:
         repository: neutronimaging/TestData
         path: TestData
 
-    - name: Set up Python
-      uses: actions/setup-python@v6
+    - name: Set up pixi
+      uses: prefix-dev/setup-pixi@v0.11.3
       with:
-        python-version: ${{ matrix.python }}
-
-      # Make CMake's FindPython3 pick the interpreter from setup-python
-    - name: Point CMake to the selected Python
-      shell: bash
-      run: echo "Python3_ROOT_DIR=${pythonLocation}" >> "$GITHUB_ENV"
-
-    - name: Conan installation
-      uses: turtlebrowser/get-conan@main
+        pixi-version: v0.82.0
+        manifest-path: NICoreLib/pixi.toml
+        environments: ${{ matrix.python.env }}
+        locked: true
+        cache: true
 
     - name: Using the builtin GitHub Cache Action for .conan
       uses: actions/cache@v5
@@ -75,35 +76,23 @@ jobs:
       if: ${{ runner.os == 'macOS' && runner.arch == 'ARM64' }}
       run: brew install sse2neon
 
+      # build-python: conan build with BUILD_PYTHON=ON, BUILD_TESTS=OFF for this environment's
+      # Python; on Linux it also sets $ORIGIN runpaths (patchelf from pixi)
     - name: Build with Conan
       working-directory: NICoreLib
       shell: bash
-      run: |
-        conan build . --profile:all ${{ matrix.profile }} --build=missing \
-          -c tools.cmake.cmaketoolchain:extra_variables="{'BUILD_TESTS': 'OFF', 'BUILD_PYTHON': 'ON'}"
+      run: pixi run -e ${{ matrix.python.env }} build-python ${{ matrix.profile }}
 
-    - name: Amend shared libraries runpaths
-      if: ${{ runner.os == 'Linux' }}
-      working-directory: build-NICoreLib/Release/lib
-      shell: bash
-      run: |
-        sudo apt-get install -y patchelf
-        patchelf --set-rpath '$ORIGIN' *.so*
-
-    - name: Install test requirements
-      run: python -m pip install numpy pytest
-
+      # NICORELIB_MODULE_PATH and NICORELIB_TESTDATA come from pixi.toml (../build-NICoreLib, ../TestData)
     - name: Test python bindings
+      working-directory: NICoreLib
       shell: bash
-      env:
-        NICORELIB_MODULE_PATH: ${{ github.workspace }}/${{ matrix.module_dir }}
-        NICORELIB_TESTDATA: ${{ github.workspace }}/TestData
-      run: python -m pytest -v NICoreLib/python/tests
+      run: pixi run -e ${{ matrix.python.env }} pytest
 
     - name: Save python modules
       uses: actions/upload-artifact@v6
       with:
-        name: NICoreLib-python${{ matrix.python }}-${{ runner.os }}-${{ runner.arch }}
+        name: NICoreLib-python${{ matrix.python.version }}-${{ runner.os }}-${{ runner.arch }}
         path: |
           ${{ matrix.module_dir }}/*cpython*
           ${{ matrix.module_dir }}/*.pyd
