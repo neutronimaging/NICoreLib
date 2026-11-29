@@ -4,7 +4,8 @@
 #   - runs the `conan build` used by .github/workflows/build-core.yml and build-python-bindings.yml.
 # Pixi does NOT provide the C++ libraries (Conan, conanfile.py; including sse2neon on arm64), the C++ compiler (Xcode / MSVC /
 # system GCC, matching profiles/*) or Qt:
-#   - QTPATH must point to a Qt 6 installation, e.g. ~/Qt/6.8.2/macos (QtCore and QtTest are used),
+#   - QTPATH must point to a Qt 6 installation, e.g. ~/Qt/6.8.2/macos (QtCore and QtTest, for the unit
+#     tests not yet migrated to GoogleTest; GoogleTest comes from Conan),
 #   - the unit tests read ../TestData (clone neutronimaging/TestData next to this repository).
 # The build goes to ../build-NICoreLib (cmake_layout in conanfile.py). Conan uses its default cache
 # (~/.conan2, or CONAN_HOME if set).

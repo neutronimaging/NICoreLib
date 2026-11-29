@@ -25,13 +25,15 @@ dependencies, so that other projects can use it as a Conan package.
 | `advfilters` | `algorithms/pyadvancedfilters` | AdvancedFilters (ISSfilter3D, NonLinDiffusionFilter2D/3D) |
 | `imgio` | `modules/pyimgio` | ReaderConfig (ImageReader, FileSet, buildFileList) |
 
-Other folders: `*/UnitTests` (Qt6::Test unit tests, run by ctest), `python/tests` (pytest smoke
+Other folders: `*/UnitTests` (unit tests, run by ctest; being migrated from Qt6::Test to GoogleTest,
+see [Unit tests](#unit-tests)), `testsupport` (GoogleTest helpers), `python/tests` (pytest smoke
 tests of the bindings), `profiles` (Conan profiles), `test_package` (Conan consumer check),
 `.github/workflows` (CI). `modules/ReaderGUI` needs QtAddons from imagingsuite and is not built here.
 
 Dependencies (from [ConanCenter](https://conan.io/center), see `conanfile.py`): armadillo,
 OpenBLAS, FFTW, libtiff, cfitsio, HDF5, libxml2, zlib, nlohmann_json, pybind11 (python modules),
-dirent (Windows), sse2neon (arm64). Qt 6 (QtCore, QtTest) is needed only for the unit tests.
+dirent (Windows), sse2neon (arm64); GoogleTest for the unit tests (not passed on to package consumers).
+Qt 6 (QtCore, QtTest) is needed only for the unit tests not yet migrated to GoogleTest.
 
 ## Building
 
@@ -92,7 +94,8 @@ conan build . --profile:all profiles/linux_gcc_11_release --build=missing \
 ctest --test-dir ../build-NICoreLib/Release --output-on-failure
 ```
 
-* `with_tests` (default `False`) builds the Qt6::Test unit tests (needs `QTPATH`),
+* `with_tests` (default `False`) builds the unit tests (GoogleTest from Conan; Qt6::Test for those not
+  yet migrated, needs `QTPATH`),
 * `with_python` (default `False`) builds the python modules; to choose the Python, add
   `-c tools.cmake.cmaketoolchain:extra_variables="{'Python3_EXECUTABLE': '/path/to/python', 'Python_EXECUTABLE': '/path/to/python'}"`,
 * on Linux, the shared libraries copied into `lib/` get `$ORIGIN` runpaths with
@@ -208,11 +211,32 @@ With a Conan remote (e.g. Artifactory), NICoreLib's CI would instead upload the 
 (`conan upload "nicorelib/*" -r <remote>`) and consumers would add the remote and install the
 binaries without building.
 
+## Unit tests
+
+The unit tests come from imagingsuite and used Qt6::Test. They are being moved to GoogleTest one test
+program at a time; migrated so far: `tLogging` (pilot). Rules for a migration:
+
+* keep the test names (`Class::function` becomes `Class.function`), so that the Qt Test and GoogleTest
+  results can be compared case by case (`-o file.xml,junitxml` against `--gtest_output=xml:file.xml`);
+* `QCOMPARE` becomes `NICORE_COMPARE` (`testsupport/nicore_test.h`), which applies QCOMPARE's rules:
+  fuzzy comparison for `float`/`double`, `strcmp` for C strings, `std::cmp_equal` for integers.
+  Plain `ASSERT_EQ` would compare floating-point values exactly and C strings by pointer.
+  `tTestSupport` checks the rule against 79 cases evaluated by QCOMPARE itself
+  (`tools/qcompare_reference.py` regenerates the table);
+* `QVERIFY(c)`/`QVERIFY2(c, msg)` become `ASSERT_TRUE(c) << msg`, `QVERIFY_THROWS_EXCEPTION(T, s)`
+  becomes `ASSERT_THROW(s, T)` (argument order swapped), `QSKIP` becomes `GTEST_SKIP()`: ASSERT
+  variants, because QTest also ends a test function at the first failure;
+* test data: `nicore::test::dataPath()` (the `TestData` folder next to this repository) instead of
+  `../../../../../../TestData` relative paths;
+* `nicore_add_gtest(<target> <sources> LIBRARIES <libs>)` (`testsupport/CMakeLists.txt`) builds the
+  program and registers every `TEST()` as its own ctest case.
+
 ## Continuous integration
 
 * `build-core.yml`: libraries and unit tests on Windows, Ubuntu and macOS (`pixi run build-core`,
   `pixi run run-ctest`), then `pixi run create-package`, which also builds and runs
-  `test_package`. Failed Qt tests are rerun with a Qt log, and the logs are archived.
+  `test_package`. Failed Qt tests are rerun with a Qt log, and the logs are archived (GoogleTest
+  programs print their failures directly in the ctest output).
 * `build-python-bindings.yml`: python modules for Python 3.11, 3.12 and 3.13 on all three
   platforms (`pixi run build-python`, `pixi run pytest`); the modules are archived as artifacts.
 

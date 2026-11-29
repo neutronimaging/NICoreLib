@@ -1,4 +1,4 @@
-# Builds the NICoreLib C++ libraries and runs the Qt6::Test based unit tests (ctest)
+# Builds the NICoreLib C++ libraries and runs the unit tests (ctest; GoogleTest and Qt6::Test)
 # on Windows, Linux and macOS. The python bindings are built and tested in
 # build-python-bindings.yml.
 name: Build core library
@@ -105,6 +105,7 @@ jobs:
 
       # ctest captures no output from the Qt tests on Windows, so rerun each failed
       # test with a Qt text log in Testing/ (archived below) and print it here.
+      # GoogleTest cases (Suite.test) have no executable of that name and are skipped with a warning.
     - name: Rerun failed tests with Qt log
       if: ${{ failure() && steps.tests.outcome == 'failure' }}
       working-directory: ${{ matrix.build_root }}

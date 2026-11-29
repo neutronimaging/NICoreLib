@@ -38,7 +38,7 @@ git log --grep="Co-Authored-By: Claude" --oneline
 | CI | asked for the fixes; pushed some fixes directly (OpenBLAS/MSVC); approved every commit and push | `.github/workflows/*.yml`: runners, action versions, OpenBLAS CPU baseline, failed-test logs, pixi-based steps, package step |
 | Developer environment | asked for pixi, Conan ≥ 2.33, CI compiler kept, newest Apple clang locally | `pixi.toml`, `pixi.lock`, `profiles/macos_arm_local_release` |
 | Conan package | asked for the libraries to be usable by other projects, versions derived automatically | `package()`, `package_info()` with one component per library, `set_version()` from git tags, `test_package/` |
-| Tests | — | `python/tests/test_bindings.py`, `test_package/`; the C++ unit tests (`*/UnitTests`) come from imagingsuite |
+| Tests | asked for the migration strategy (Qt Test → GoogleTest) and a pilot | `python/tests/test_bindings.py`, `test_package/`; `testsupport/` (`nicore_test.h`, `tTestSupport`), `tools/qcompare_reference.py`, the GoogleTest version of `kipl/UnitTests/tLogging`; the other C++ unit tests (`*/UnitTests`) come from imagingsuite |
 | Documentation | review | `README.md`, `AI-declaration.md` |
 | Decisions (what to change, commit, push, release) | yes | no |
 
@@ -52,6 +52,7 @@ git log --grep="Co-Authored-By: Claude" --oneline
 | Python bindings (Python 3.11, 3.12, 3.13) | GitHub Actions on all three platforms, commit 47fa846; locally macOS arm64 | build OK, pytest 5/5 per job; Windows logs show each job built against its own pixi Python (cp311/cp313 checked) |
 | `TMedianFilter` fix | locally macOS arm64 with AddressSanitizer; CI (tkiplfilters) | heap-buffer-overflow reported before the fix, none after; tkiplfilters passes on all three platforms |
 | Version from git tags | locally (dev version, tagged copy, copy without git); CI | `4.5.2-dev.N+g<sha>`, `4.6.0` on a tag, CMake fallback without git; plain version ranges skip dev versions |
+| GoogleTest pilot (`tLogging`, `NICORE_COMPARE`) | macOS arm64 locally (Apple clang 21, Qt 6.10.3); CI to be confirmed | `tLogging`: same 5 test names and results as the Qt Test version (JUnit XML compared); a deliberately wrong expected string in a scratch copy is reported as a failure; `NICORE_COMPARE` gives QCOMPARE's result in all 79 floating-point reference cases (table produced by running QCOMPARE); ctest 31/31 (24 programs − tLogging + 5 tLogging cases + 3 tTestSupport cases) |
 | pixi tasks `build`, `test`, `test-core`, `test-python` | macOS arm64 only | OK; on Linux and Windows only the CI tasks (`build-core`, `build-python`, `run-ctest`, `pytest`, `create-package`) have run |
 
 **Not verified:** a release build from a pushed tag in CI; uploading to a Conan remote; the python artifacts in a
@@ -97,3 +98,4 @@ python.org (non-conda) Python; `conan editable` use; macOS x86_64 and Linux arm6
 | 2026-11-29 | 4a6eb31 | README with build instructions and use by other projects | `README.md` | commands and consumer example checked on macOS arm64 |
 | 2026-11-29 | ae7854a | AI declaration | `AI-declaration.md`, link in README | — |
 | 2026-11-29 | (this commit) | LICENSE file | `LICENSE` (GPL-3.0, copied from imagingsuite), licence in `conanfile.py` and in the package (`licenses/`), README | `conan create` on macOS arm64 |
+| 2026-11-29 | (this commit) | strategy for replacing Qt Test by GoogleTest; pilot on one test program | gtest as Conan `test_requires` (with_tests); `testsupport/` with `NICORE_COMPARE` (QCOMPARE rules), `dataPath()`, `nicore_add_gtest()` (one ctest case per test); QCOMPARE reference table and `tools/qcompare_reference.py`; `tLogging` converted; README section on the migration rules | macOS arm64: build, ctest 31/31, test-list comparison with the Qt Test version, mutation check |
