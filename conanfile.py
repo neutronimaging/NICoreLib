@@ -20,6 +20,7 @@ class NICoreLibRecipe(ConanFile):
     name = "nicorelib"
     description = "Neutron imaging core libraries (kipl, imaging algorithms, module and reader configuration)"
     url = "https://github.com/neutronimaging/NICoreLib"
+    license = "GPL-3.0-only"   # LICENSE, as imagingsuite, where the code comes from
     package_type = "shared-library"   # the libraries are add_library(... SHARED)
     settings = "os", "compiler", "build_type", "arch"
     options = {
@@ -31,7 +32,7 @@ class NICoreLibRecipe(ConanFile):
         "with_tests": False,
         "with_python": False,
     }
-    exports_sources = "CMakeLists.txt", "kipl/*", "algorithms/*", "modules/*"
+    exports_sources = "LICENSE", "CMakeLists.txt", "kipl/*", "algorithms/*", "modules/*"
 
     # Libraries and where their public headers live in the source tree. The package keeps the
     # source layout below include/<library>/, because headers include each other with relative
@@ -156,6 +157,7 @@ class NICoreLibRecipe(ConanFile):
         cmake.build()
 
     def package(self):
+        copy(self, "LICENSE", self.source_folder, os.path.join(self.package_folder, "licenses"))
         for name, lib in self._libraries.items():
             src = os.path.join(self.source_folder, lib["src"])
             dst = os.path.join(self.package_folder, "include", name)

@@ -59,7 +59,8 @@ python.org (non-conda) Python; `conan editable` use; macOS x86_64 and Linux arm6
 
 ## 4. Third-party code and provenance
 
-* No code from other projects was copied into this repository by the AI.
+* No code from other projects was copied into this repository by the AI. `LICENSE` is the GPL-3.0 text from
+  imagingsuite (identical file), as the library code comes from there.
 * Dependencies are used as Conan packages from ConanCenter (armadillo, OpenBLAS, FFTW, libtiff, cfitsio, HDF5,
   libxml2, zlib, nlohmann_json, pybind11, dirent, sse2neon) and conda-forge/PyPI packages through pixi; they are not
   part of the repository.
@@ -69,8 +70,6 @@ python.org (non-conda) Python; `conan editable` use; macOS x86_64 and Linux arm6
 ## 5. Known limitations of the AI contribution
 
 * The AI could only observe macOS arm64 directly; Linux and Windows results come from GitHub Actions logs.
-* The repository has no licence file; the licence of NICoreLib (imagingsuite is GPL-3.0) is to be confirmed by the
-  maintainer.
 * The CMake version is limited to < 4.5 (FFTW recipe) and local macOS builds use OpenBLAS `TARGET=VORTEX` without
   `DYNAMIC_ARCH` (Apple clang 21); both are workarounds for upstream issues and should be revisited.
 
@@ -96,4 +95,5 @@ python.org (non-conda) Python; `conan editable` use; macOS x86_64 and Linux arm6
 | 2026-11-29 | 04482ce | use pixi in CI (core library) | `build-core` and `run-ctest` tasks; pixi-based core workflow | CI, all platforms |
 | 2026-11-29 | 47fa846 | make the libraries usable by other projects through Conan; automatic versions | `package()`, `package_info()`, options, `set_version()` from git tags, `test_package/`, package step in CI, sse2neon from Conan | CI, all platforms; macOS arm64 locally |
 | 2026-11-29 | 4a6eb31 | README with build instructions and use by other projects | `README.md` | commands and consumer example checked on macOS arm64 |
-| 2026-11-29 | (this commit) | AI declaration | `AI-declaration.md`, link in README | — |
+| 2026-11-29 | ae7854a | AI declaration | `AI-declaration.md`, link in README | — |
+| 2026-11-29 | (this commit) | LICENSE file | `LICENSE` (GPL-3.0, copied from imagingsuite), licence in `conanfile.py` and in the package (`licenses/`), README | `conan create` on macOS arm64 |
