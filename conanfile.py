@@ -21,14 +21,17 @@ class NICoreLibRecipe(ConanFile):
     description = "Neutron imaging core libraries (kipl, imaging algorithms, module and reader configuration)"
     url = "https://github.com/neutronimaging/NICoreLib"
     license = "GPL-3.0-only"   # LICENSE, as imagingsuite, where the code comes from
-    package_type = "shared-library"   # the libraries are add_library(... SHARED)
+    package_type = "library"          # shared or static: option shared (BUILD_SHARED_LIBS)
     settings = "os", "compiler", "build_type", "arch"
     options = {
+        "shared": [True, False],        # shared libraries (default); static for self-contained consumers
+        "fPIC": [True, False],
         "with_tests": [True, False],    # Qt6::Test unit tests (needs QTPATH)
         "with_python": [True, False],   # pybind11 python modules
     }
     default_options = {
-        "*:shared": True,
+        "shared": True,
+        "fPIC": True,
         "with_tests": False,
         "with_python": False,
     }
@@ -73,12 +76,27 @@ class NICoreLibRecipe(ConanFile):
         text = load(self, os.path.join(self.recipe_folder, "CMakeLists.txt"))
         self.version = re.search(r"project\(NICoreLib VERSION ([0-9.]+)", text).group(1)
 
+    def config_options(self):
+        if self.settings.os == "Windows":
+            del self.options.fPIC
+
     def configure(self):
+        if self.options.shared:
+            self.options.rm_safe("fPIC")
+        # The dependencies follow the shared option: shared NICoreLib with shared dependencies
+        # (copied next to the libraries in developer builds, generate()); a static NICoreLib with
+        # static dependencies, so that a consumer links one self-contained binary.
+        self.options["*"].shared = bool(self.options.shared)
         # Without DYNAMIC_ARCH OpenBLAS is tuned to the CPU of the machine that built it; a
         # cached package then crashes with SIGILL on CI runners with an older CPU.
         # Not on Windows: with DYNAMIC_ARCH OpenBLAS uses variable-length arrays
         # (driver/level3/syrk_kernel.c), which MSVC does not compile.
-        if self.settings.os != "Windows":
+        # macOS arm64: OpenBLAS 0.3.30 with DYNAMIC_ARCH does not link with Apple clang 21 (undefined
+        # sgemm_direct_sme1_* in the ARMV9SME kernels); VORTEX (Apple M1) runs on all Apple Silicon.
+        if self.settings.os == "Macos" and self.settings.arch == "armv8":
+            self.options["openblas"].dynamic_arch = False
+            self.options["openblas"].target = "VORTEX"
+        elif self.settings.os != "Windows":
             self.options["openblas"].dynamic_arch = True
         # OpenBLAS compiles its non-kernel code (LAPACK, drivers) for TARGET, which defaults to
         # the CPU of the build machine even with DYNAMIC_ARCH. Pin it to an AVX2 baseline so a
@@ -166,7 +184,7 @@ class NICoreLibRecipe(ConanFile):
             # Only this project's libraries: the build lib/bin folders also hold copies of the
             # dependencies' shared libraries (generate()).
             # (copy() matches the path relative to the build folder: lib/..., bin/Release/...)
-            for pattern in [f"*/lib{name}.so*", f"*/lib{name}.dylib", f"*/lib{name}.*.dylib", f"*/{name}.lib"]:
+            for pattern in [f"*/lib{name}.so*", f"*/lib{name}.dylib", f"*/lib{name}.*.dylib", f"*/lib{name}.a", f"*/{name}.lib"]:
                 copy(self, pattern, self.build_folder, os.path.join(self.package_folder, "lib"), keep_path=False)
             copy(self, f"*/{name}.dll", self.build_folder, os.path.join(self.package_folder, "bin"), keep_path=False)
         # <sse2neon/sse2neon.h> as included by kipl, forwarding to the sse2neon package
@@ -194,19 +212,26 @@ class NICoreLibRecipe(ConanFile):
         if str(self.settings.arch).startswith("armv8"):
             kipl_requires.append("sse2neon::sse2neon")
         kipl = component("kipl", kipl_requires)
-        # kipl links OpenMP publicly on Linux and Windows (CMake OpenMP::OpenMP_CXX, /openmp), and
-        # some header templates use OpenMP pragmas.
+        # kipl is compiled with OpenMP on Linux (GCC) and Windows (/openmp). Consumers do not get
+        # OpenMP compile flags (header templates with OpenMP pragmas then run serially); a static
+        # kipl needs the OpenMP runtime at link time (MSVC links vcomp automatically).
         if self.settings.os == "Linux":
-            kipl.cxxflags = ["-fopenmp"]
-            kipl.sharedlinkflags = ["-fopenmp"]
-            kipl.exelinkflags = ["-fopenmp"]
             kipl.system_libs = ["pthread", "m"]
+            if not self.options.shared and self.settings.compiler == "gcc":
+                kipl.system_libs.append("gomp")
         elif self.settings.os == "Windows":
-            kipl.cxxflags = ["/openmp"]
             kipl.defines = ["NOMINMAX"]
+        # Windows, static: the classes are dllimport unless <NAME>_LIBRARY is defined (CMakeLists.txt)
+        static_windows = self.settings.os == "Windows" and not self.options.shared
+        macros = {"kipl": "KIPL_LIBRARY", "ModuleConfig": "MODULECONFIG_LIBRARY",
+                  "ImagingAlgorithms": "IMAGINGALGORITHMS_LIBRARY", "AdvancedFilters": "ADVANCEDFILTERS_LIBRARY",
+                  "ImagingQAAlgorithms": "IMAGINGQAALGORITHMS_LIBRARY", "ReaderConfig": "READERCONFIG_LIBRARY"}
 
         component("ModuleConfig", ["kipl", "libxml2::libxml2"])
         component("ImagingAlgorithms", ["kipl"])
         component("AdvancedFilters", ["kipl"])
         component("ImagingQAAlgorithms", ["kipl"])
         component("ReaderConfig", ["kipl", "ImagingAlgorithms", "libxml2::libxml2"])
+        if static_windows:
+            for name, macro in macros.items():
+                self.cpp_info.components[name].defines.append(macro)

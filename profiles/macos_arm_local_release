@@ -6,8 +6,4 @@ include(macos_arm_clang_17_release)
 [settings]
 compiler.version={{ detect_api.default_compiler_version(compiler, version) }}
 
-[options]
-# OpenBLAS 0.3.30 with DYNAMIC_ARCH does not link with Apple clang 21 (undefined
-# sgemm_direct_sme1_* in the ARMV9SME kernels). VORTEX (Apple M1) runs on all Apple Silicon.
-openblas/*:dynamic_arch=False
-openblas/*:target=VORTEX
+# OpenBLAS on macOS arm64 (VORTEX, no DYNAMIC_ARCH): conanfile.py configure().
