@@ -225,3 +225,5 @@ Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan
   (OpenBLAS 0.3.30 with `DYNAMIC_ARCH` does not link with Apple clang 21).
 * CMake 4.5 breaks the FFTW 3.3.10 recipe build; `pixi.toml` keeps CMake below 4.5.
 * Licence: this repository has no licence file yet (imagingsuite is GPL-3.0; to be confirmed).
+* AI use: the build, CI and packaging files and the documentation were written with AI assistance;
+  see [AI-declaration.md](AI-declaration.md).
