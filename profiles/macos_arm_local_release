@@ -1,0 +1,13 @@
+{# Local macOS arm64 builds (pixi tasks): the CI profile with the installed Apple clang
+   (detected, so it follows Xcode updates). CI keeps macos_arm_clang_17_release (Xcode 16.4). #}
+{% set compiler, version, compiler_exe = detect_api.detect_default_compiler() %}
+include(macos_arm_clang_17_release)
+
+[settings]
+compiler.version={{ detect_api.default_compiler_version(compiler, version) }}
+
+[options]
+# OpenBLAS 0.3.30 with DYNAMIC_ARCH does not link with Apple clang 21 (undefined
+# sgemm_direct_sme1_* in the ARMV9SME kernels). VORTEX (Apple M1) runs on all Apple Silicon.
+openblas/*:dynamic_arch=False
+openblas/*:target=VORTEX
