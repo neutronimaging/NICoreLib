@@ -32,15 +32,12 @@ jobs:
         include:
           - os: windows-2022
             profile: profiles/windows_msvc_17_release
-            build_type: Release
             build_root: build-NICoreLib
           - os: ubuntu-22.04
             profile: profiles/linux_gcc_11_release
-            build_type: Release
             build_root: build-NICoreLib/Release
           - os: macos-15
             profile: profiles/macos_arm_clang_17_release
-            build_type: Release
             build_root: build-NICoreLib/Release
 
     steps:
@@ -69,8 +66,15 @@ jobs:
       shell: bash
       run: echo "QTPATH=${{ env.QT_ROOT_DIR }}" >> "$GITHUB_ENV"
 
-    - name: Conan installation
-      uses: turtlebrowser/get-conan@main
+      # Conan, CMake (ctest), Ninja and patchelf from pixi.lock, as for the python bindings
+    - name: Set up pixi
+      uses: prefix-dev/setup-pixi@v0.11.3
+      with:
+        pixi-version: v0.82.0
+        manifest-path: NICoreLib/pixi.toml
+        environments: default
+        locked: true
+        cache: true
 
     - name: Using the builtin GitHub Cache Action for .conan
       uses: actions/cache@v5
@@ -84,26 +88,17 @@ jobs:
       if: ${{ runner.os == 'macOS' && runner.arch == 'ARM64' }}
       run: brew install sse2neon
 
+      # build-core: conan build with BUILD_TESTS=ON, BUILD_PYTHON=OFF (on Linux also the $ORIGIN runpaths)
     - name: Build with Conan
       working-directory: NICoreLib
       shell: bash
-      run: |
-        conan build . --profile:all ${{ matrix.profile }} --build=missing \
-          -c tools.cmake.cmaketoolchain:extra_variables="{'BUILD_TESTS': 'ON', 'BUILD_PYTHON': 'OFF'}"
-
-    - name: Amend shared libraries runpaths
-      if: ${{ runner.os == 'Linux' }}
-      working-directory: build-NICoreLib/Release/lib
-      shell: bash
-      run: |
-        sudo apt-get install -y patchelf
-        patchelf --set-rpath '$ORIGIN' *.so*
+      run: pixi run build-core ${{ matrix.profile }}
 
     - name: Test
       id: tests
-      working-directory: ${{ matrix.build_root }}
+      working-directory: NICoreLib
       shell: bash
-      run: ctest --build-config ${{ matrix.build_type }} --output-on-failure
+      run: pixi run run-ctest
 
       # ctest captures no output from the Qt tests on Windows, so rerun each failed
       # test with a Qt text log in Testing/ (archived below) and print it here.
