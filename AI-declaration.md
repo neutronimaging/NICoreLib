@@ -1,0 +1,99 @@
+# AI declaration
+
+This file declares how generative AI was used in NICoreLib. It is part of the repository and must be updated with
+every change made with AI assistance (section 6).
+
+| | |
+|---|---|
+| Project | NICoreLib — neutron imaging core libraries (kipl, imaging algorithms, module and reader configuration) with python bindings |
+| Repository | <https://github.com/neutronimaging/NICoreLib> |
+| Responsible maintainer | Anders Kaestner, PSI – Laboratory for Neutron Scattering and Imaging |
+| AI system | Claude (Anthropic), used through Claude Code; model identifier `claude-opus-5-5` (from the commit trailers; the serving model can differ from the configured one) |
+| Period | November 2026 – (ongoing) |
+| Last updated | 2026-11-29 |
+
+## 1. Summary
+
+The **library source code is human-written.** kipl, ImagingAlgorithms, AdvancedFilters, ImagingQAAlgorithms,
+ModuleConfig, ReaderConfig and the pybind11 bindings come from `imagingsuite/core`, developed by the imagingsuite
+authors over many years (the history before November 2026, about 1200 commits, contains no commits with an AI co-author trailer).
+
+The **AI wrote the build and packaging infrastructure** that lets this repository build on its own: the root CMake and
+Conan files, the Conan profiles, the GitHub Actions workflows, the pixi environment and tasks, the Conan packaging with
+its consumer test, the python smoke tests, and the documentation (README, this file). It also made **one fix in the
+library code** (out-of-bounds reads in `TMedianFilter`, section 2).
+
+Every AI-assisted commit carries a `Co-Authored-By: Claude …` trailer:
+
+```bash
+git log --grep="Co-Authored-By: Claude" --oneline
+```
+
+## 2. Division of work
+
+| activity | human (maintainer) | AI (Claude) |
+|---|---|---|
+| Library code (`kipl/`, `algorithms/`, `modules/`) | written in imagingsuite; unchanged except for the fix below | `kipl/kipl/include/filters/core/medianfilter.hpp`: edge-window bounds in `TMedianFilter::ExtractNeighborhood` (beac75c) |
+| Build system | requirements (stand-alone build, imagingsuite style, Conan, shared libraries) | root `CMakeLists.txt`, `conanfile.py`, `profiles/*` (the sub-project `CMakeLists.txt` files come from imagingsuite) |
+| CI | asked for the fixes; pushed some fixes directly (OpenBLAS/MSVC); approved every commit and push | `.github/workflows/*.yml`: runners, action versions, OpenBLAS CPU baseline, failed-test logs, pixi-based steps, package step |
+| Developer environment | asked for pixi, Conan ≥ 2.33, CI compiler kept, newest Apple clang locally | `pixi.toml`, `pixi.lock`, `profiles/macos_arm_local_release` |
+| Conan package | asked for the libraries to be usable by other projects, versions derived automatically | `package()`, `package_info()` with one component per library, `set_version()` from git tags, `test_package/` |
+| Tests | — | `python/tests/test_bindings.py`, `test_package/`; the C++ unit tests (`*/UnitTests`) come from imagingsuite |
+| Documentation | review | `README.md`, `AI-declaration.md` |
+| Decisions (what to change, commit, push, release) | yes | no |
+
+## 3. Verification status
+
+| item | verified where | result |
+|---|---|---|
+| Core libraries + C++ unit tests | GitHub Actions: windows-2022 (MSVC 2022), ubuntu-22.04 (GCC 11), macos-15 (Apple clang 17), commit 47fa846 | build OK, ctest 24/24 on each |
+| Conan package + `test_package` | same CI run; locally on macOS arm64 (Apple clang 21) | packages contain the 6 libraries and headers; `test_package` links all components and runs |
+| Consumer build with `conan export` + `--build=missing` | locally on macOS arm64 | nicorelib built from the exported recipe; consumer runs |
+| Python bindings (Python 3.11, 3.12, 3.13) | GitHub Actions on all three platforms, commit 47fa846; locally macOS arm64 | build OK, pytest 5/5 per job; Windows logs show each job built against its own pixi Python (cp311/cp313 checked) |
+| `TMedianFilter` fix | locally macOS arm64 with AddressSanitizer; CI (tkiplfilters) | heap-buffer-overflow reported before the fix, none after; tkiplfilters passes on all three platforms |
+| Version from git tags | locally (dev version, tagged copy, copy without git); CI | `4.5.2-dev.N+g<sha>`, `4.6.0` on a tag, CMake fallback without git; plain version ranges skip dev versions |
+| pixi tasks `build`, `test`, `test-core`, `test-python` | macOS arm64 only | OK; on Linux and Windows only the CI tasks (`build-core`, `build-python`, `run-ctest`, `pytest`, `create-package`) have run |
+
+**Not verified:** a release build from a pushed tag in CI; uploading to a Conan remote; the python artifacts in a
+python.org (non-conda) Python; `conan editable` use; macOS x86_64 and Linux arm64.
+
+## 4. Third-party code and provenance
+
+* No code from other projects was copied into this repository by the AI. `LICENSE` is the GPL-3.0 text from
+  imagingsuite (identical file), as the library code comes from there.
+* Dependencies are used as Conan packages from ConanCenter (armadillo, OpenBLAS, FFTW, libtiff, cfitsio, HDF5,
+  libxml2, zlib, nlohmann_json, pybind11, dirent, sse2neon) and conda-forge/PyPI packages through pixi; they are not
+  part of the repository.
+* The Conan recipe structure follows the Conan 2 documentation; the sse2neon forwarding header follows the KIPL recipe
+  in ibexrec (same maintainer, also AI-generated).
+
+## 5. Known limitations of the AI contribution
+
+* The AI could only observe macOS arm64 directly; Linux and Windows results come from GitHub Actions logs.
+* The CMake version is limited to < 4.5 (FFTW recipe) and local macOS builds use OpenBLAS `TARGET=VORTEX` without
+  `DYNAMIC_ARCH` (Apple clang 21); both are workarounds for upstream issues and should be revisited.
+
+## 6. Maintenance rules
+
+1. Every AI-assisted change gets a change-log row below (requested / produced / verified where) and a
+   `Co-Authored-By` trailer in the commit.
+2. If the verification of an item changes, update section 3. Never strengthen a statement there without a run that
+   shows it; give the platform and commit.
+3. Library code changes by the AI are listed separately in section 2.
+
+## 7. Change log
+
+| date | commit(s) | requested | produced | verified |
+|---|---|---|---|---|
+| 2026-11-27 | c4247c0, e3896d2 | stand-alone build of the imagingsuite core libraries, CI | root `CMakeLists.txt`, `conanfile.py`, profiles; workflows for the core library and python bindings; `python/tests/test_bindings.py` | macOS arm64 locally |
+| 2026-11-28 | 321cd6a, d3158c3 | fix failed macOS build; Node.js 20 deprecation | macos-14 → macos-15 with an Apple clang 17 profile; upload-artifact/setup-python v6 | CI |
+| 2026-11-28 | df3eb5b | logs for failed tests (tkiplfilters on Windows) | rerun of failed tests with a Qt text log, archived | CI |
+| 2026-11-28 | 3dc0d0e, 3f95331, 6b279d6 | SIGILL in OpenBLAS on CI runners; MSVC build errors | OpenBLAS `dynamic_arch` (not on Windows), `TARGET=HASWELL` on x86_64 | CI, all platforms |
+| 2026-11-29 | beac75c | cause of the intermittent tkiplfilters failure | `TMedianFilter` edge bounds fix | ASan on macOS arm64; CI |
+| 2026-11-29 | b536cc6 | pixi for local builds; Conan ≥ 2.33; newest Apple clang locally | `pixi.toml`, `pixi.lock`, `profiles/macos_arm_local_release` | macOS arm64: ctest 24/24, pytest 5/5 |
+| 2026-11-29 | 13dc7ab, e89c67b | use pixi in CI (python bindings) | pixi-based python workflow; Python path via `$ENV{}` (Windows) | CI, 9 python jobs |
+| 2026-11-29 | 04482ce | use pixi in CI (core library) | `build-core` and `run-ctest` tasks; pixi-based core workflow | CI, all platforms |
+| 2026-11-29 | 47fa846 | make the libraries usable by other projects through Conan; automatic versions | `package()`, `package_info()`, options, `set_version()` from git tags, `test_package/`, package step in CI, sse2neon from Conan | CI, all platforms; macOS arm64 locally |
+| 2026-11-29 | 4a6eb31 | README with build instructions and use by other projects | `README.md` | commands and consumer example checked on macOS arm64 |
+| 2026-11-29 | ae7854a | AI declaration | `AI-declaration.md`, link in README | — |
+| 2026-11-29 | (this commit) | LICENSE file | `LICENSE` (GPL-3.0, copied from imagingsuite), licence in `conanfile.py` and in the package (`licenses/`), README | `conan create` on macOS arm64 |

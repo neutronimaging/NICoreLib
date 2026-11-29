@@ -1,0 +1,212 @@
+import os
+import re
+
+from conan import ConanFile
+from conan.tools.cmake import CMakeToolchain, CMake, cmake_layout, CMakeDeps
+from conan.tools.env import VirtualRunEnv
+from conan.tools.files import copy, load, save
+from conan.tools.scm import Git
+
+
+class NICoreLibRecipe(ConanFile):
+    """NICoreLib: kipl and the imaging algorithm / module libraries.
+
+    Two uses:
+      * developer and CI builds in this checkout (`conan build .`, pixi tasks): with_tests and
+        with_python switch on the Qt6::Test unit tests and the pybind11 modules,
+      * a Conan package for other projects (`conan create .`): libraries and headers only, one
+        component per library (nicorelib::kipl, nicorelib::ImagingAlgorithms, ...).
+    """
+    name = "nicorelib"
+    description = "Neutron imaging core libraries (kipl, imaging algorithms, module and reader configuration)"
+    url = "https://github.com/neutronimaging/NICoreLib"
+    license = "GPL-3.0-only"   # LICENSE, as imagingsuite, where the code comes from
+    package_type = "shared-library"   # the libraries are add_library(... SHARED)
+    settings = "os", "compiler", "build_type", "arch"
+    options = {
+        "with_tests": [True, False],    # Qt6::Test unit tests (needs QTPATH)
+        "with_python": [True, False],   # pybind11 python modules
+    }
+    default_options = {
+        "*:shared": True,
+        "with_tests": False,
+        "with_python": False,
+    }
+    exports_sources = "LICENSE", "CMakeLists.txt", "kipl/*", "algorithms/*", "modules/*"
+
+    # Libraries and where their public headers live in the source tree. The package keeps the
+    # source layout below include/<library>/, because headers include each other with relative
+    # paths (e.g. "../../include/kipl_global.h", "../src/stdafx.h").
+    _libraries = {
+        "kipl":                {"src": "kipl/kipl",                     "headers": ["include/*"],        "includedir": "include"},
+        "ModuleConfig":        {"src": "modules/ModuleConfig",          "headers": ["include/*", "src/stdafx.h"], "includedir": "include"},
+        "ImagingAlgorithms":   {"src": "algorithms/ImagingAlgorithms",  "headers": ["include/*"],        "includedir": "include"},
+        "AdvancedFilters":     {"src": "algorithms/AdvancedFilters",    "headers": ["*.h", "*.hpp"],     "includedir": ""},
+        "ImagingQAAlgorithms": {"src": "algorithms/ImagingQAAlgorithms", "headers": ["*.h"],             "includedir": ""},
+        "ReaderConfig":        {"src": "modules/ReaderConfig",          "headers": ["*.h"],              "includedir": ""},
+    }
+
+    def set_version(self):
+        """Package version from the git tags (a release is a tag vX.Y[.Z]):
+          * on a tag:                    v4.5.1           -> 4.5.1
+          * N commits after the tag:     v4.5.1-65-gabc12 -> 4.5.2-dev.65+gabc12 (pre-release of the
+            next patch version: above 4.5.1, below 4.5.2; version ranges skip it unless
+            pre-releases are enabled),
+          * no git or no tag (source copy): project(NICoreLib VERSION ...) in CMakeLists.txt.
+        `conan create . --version x.y.z` overrides all of this."""
+        if self.version:
+            return
+        try:
+            describe = Git(self, folder=self.recipe_folder).run("describe --tags --long --match v[0-9]*")
+        except Exception:
+            describe = ""
+        m = re.fullmatch(r"v(\d+)\.(\d+)(?:\.(\d+))?-(\d+)-g([0-9a-f]+)", describe.strip())
+        if m:
+            major, minor, patch, distance, commit = m.groups()
+            patch = int(patch or 0)
+            if int(distance) == 0:
+                self.version = f"{major}.{minor}.{patch}"
+            else:
+                self.version = f"{major}.{minor}.{patch + 1}-dev.{distance}+g{commit}"
+            return
+        self.output.warning(f"No git version tag found ('{describe.strip()}'), using CMakeLists.txt")
+        text = load(self, os.path.join(self.recipe_folder, "CMakeLists.txt"))
+        self.version = re.search(r"project\(NICoreLib VERSION ([0-9.]+)", text).group(1)
+
+    def configure(self):
+        # Without DYNAMIC_ARCH OpenBLAS is tuned to the CPU of the machine that built it; a
+        # cached package then crashes with SIGILL on CI runners with an older CPU.
+        # Not on Windows: with DYNAMIC_ARCH OpenBLAS uses variable-length arrays
+        # (driver/level3/syrk_kernel.c), which MSVC does not compile.
+        if self.settings.os != "Windows":
+            self.options["openblas"].dynamic_arch = True
+        # OpenBLAS compiles its non-kernel code (LAPACK, drivers) for TARGET, which defaults to
+        # the CPU of the build machine even with DYNAMIC_ARCH. Pin it to an AVX2 baseline so a
+        # package built on a newer CPU (e.g. AVX-512) runs on any x86_64 runner (SIGILL otherwise).
+        if self.settings.arch == "x86_64":
+            self.options["openblas"].target = "HASWELL"
+
+    def requirements(self):
+        self.requires("zlib/[1.3.1]")
+        self.requires("openblas/[>=0.3.30 <4]")
+        self.requires("libxml2/[2.15.0]")
+        self.requires("armadillo/[12.6.4]")
+        self.requires("libtiff/[4.7.1]")
+        self.requires("fftw/[3.3.10]")
+        self.requires("cfitsio/[4.6.3]")
+        self.requires("hdf5/[1.14.6]")
+        self.requires("nlohmann_json/[3.12.0]")
+        if self.options.with_python:
+            self.requires("pybind11/3.0.1")
+        if self.settings.os == "Windows":
+            self.requires("dirent/1.24") # Header files only
+        if str(self.settings.arch).startswith("armv8"):
+            # kipl's public headers include <sse2neon/sse2neon.h> on arm64 (SSE intrinsics)
+            self.requires("sse2neon/1.9.1", transitive_headers=True)
+
+    def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
+        self.tool_requires("ninja/[1.13.1]")
+        self.tool_requires("cmake/[4.1.2]")
+
+    def layout(self):
+        cmake_layout(
+            self,
+            build_folder="../build-NICoreLib",
+            )
+
+    def generate(self):
+        deps = CMakeDeps(self)
+        deps.generate()
+        tc = CMakeToolchain(self, generator="Ninja") #default is None
+        tc.cache_variables["BUILD_TESTS"] = bool(self.options.with_tests)
+        tc.cache_variables["BUILD_PYTHON"] = bool(self.options.with_python)
+        tc.generate()
+        ms = VirtualRunEnv(self)
+        ms.generate()
+
+        bin_folder = os.path.abspath(os.path.join(self.build_folder, "bin", self.cpp.build.bindir))
+        self.lib_folder = os.path.abspath(os.path.join(self.build_folder, "lib", self.cpp.build.bindir))
+        # Copy dynamic libraries from conan
+        for dep in self.dependencies.values():
+            if len(dep.cpp_info.bindirs)>0: # Avoid errors when using header-only files such as dirent
+                copy(self, "*.dll", dep.cpp_info.bindirs[0], bin_folder)
+            if len(dep.cpp_info.libdirs)>0:
+                copy(self, "*.so*", dep.cpp_info.libdirs[0], self.lib_folder)
+                copy(self, "*.dylib", dep.cpp_info.libdirs[0], self.lib_folder)
+
+        # Copy the Qt libraries needed by the unit tests (Qt6::Test)
+        if self.options.with_tests and "QTPATH" in os.environ:
+            qtpath = os.environ["QTPATH"]
+            for library in ["Qt6Core", "Qt6Test"]:
+                copy(self, library+".dll", os.path.join(qtpath, "bin"), bin_folder)
+                copy(self, "lib"+library+".so*", os.path.join(qtpath, "lib"), self.lib_folder)
+            if self.settings.os == "Linux":
+                for library in ["icui18n", "icudata", "icuuc"]:
+                    copy(self, "lib"+library+".so*", os.path.join(qtpath, "lib"), self.lib_folder)
+
+        # The sources include <sse2neon/sse2neon.h>; the Conan package provides <sse2neon.h>.
+        # On macOS the lib folder is an include directory (CMakeLists.txt), so the header is
+        # placed there as sse2neon/sse2neon.h (no Homebrew needed).
+        if "sse2neon" in self.dependencies.host:
+            sse2neon_include = self.dependencies.host["sse2neon"].cpp_info.includedirs[0]
+            copy(self, "sse2neon.h", sse2neon_include, os.path.join(self.lib_folder, "sse2neon"))
+
+    def build(self):
+        cmake = CMake(self)
+        cmake.configure()
+        cmake.build()
+
+    def package(self):
+        copy(self, "LICENSE", self.source_folder, os.path.join(self.package_folder, "licenses"))
+        for name, lib in self._libraries.items():
+            src = os.path.join(self.source_folder, lib["src"])
+            dst = os.path.join(self.package_folder, "include", name)
+            for pattern in lib["headers"]:
+                copy(self, pattern, src, dst, excludes=["*.cpp", "*.txt", "*.pro", "*.md", "makefile", "python/*"])
+            # Only this project's libraries: the build lib/bin folders also hold copies of the
+            # dependencies' shared libraries (generate()).
+            # (copy() matches the path relative to the build folder: lib/..., bin/Release/...)
+            for pattern in [f"*/lib{name}.so*", f"*/lib{name}.dylib", f"*/lib{name}.*.dylib", f"*/{name}.lib"]:
+                copy(self, pattern, self.build_folder, os.path.join(self.package_folder, "lib"), keep_path=False)
+            copy(self, f"*/{name}.dll", self.build_folder, os.path.join(self.package_folder, "bin"), keep_path=False)
+        # <sse2neon/sse2neon.h> as included by kipl, forwarding to the sse2neon package
+        if str(self.settings.arch).startswith("armv8"):
+            save(self, os.path.join(self.package_folder, "include", "kipl", "include", "sse2neon", "sse2neon.h"),
+                 "#pragma once\n#include <sse2neon.h>\n")
+
+    def package_info(self):
+        self.cpp_info.set_property("cmake_file_name", "NICoreLib")
+        self.cpp_info.set_property("cmake_target_name", "nicorelib::nicorelib")
+
+        def component(name, requires):
+            c = self.cpp_info.components[name]
+            c.set_property("cmake_target_name", f"nicorelib::{name}")
+            c.libs = [name]
+            c.includedirs = [os.path.join("include", name, self._libraries[name]["includedir"]).rstrip("/\\")]
+            c.requires = requires
+            return c
+
+        kipl_requires = ["zlib::zlib", "openblas::openblas", "libxml2::libxml2", "armadillo::armadillo",
+                         "libtiff::libtiff", "fftw::fftw", "cfitsio::cfitsio", "hdf5::hdf5",
+                         "nlohmann_json::nlohmann_json"]
+        if self.settings.os == "Windows":
+            kipl_requires.append("dirent::dirent")
+        if str(self.settings.arch).startswith("armv8"):
+            kipl_requires.append("sse2neon::sse2neon")
+        kipl = component("kipl", kipl_requires)
+        # kipl links OpenMP publicly on Linux and Windows (CMake OpenMP::OpenMP_CXX, /openmp), and
+        # some header templates use OpenMP pragmas.
+        if self.settings.os == "Linux":
+            kipl.cxxflags = ["-fopenmp"]
+            kipl.sharedlinkflags = ["-fopenmp"]
+            kipl.exelinkflags = ["-fopenmp"]
+            kipl.system_libs = ["pthread", "m"]
+        elif self.settings.os == "Windows":
+            kipl.cxxflags = ["/openmp"]
+            kipl.defines = ["NOMINMAX"]
+
+        component("ModuleConfig", ["kipl", "libxml2::libxml2"])
+        component("ImagingAlgorithms", ["kipl"])
+        component("AdvancedFilters", ["kipl"])
+        component("ImagingQAAlgorithms", ["kipl"])
+        component("ReaderConfig", ["kipl", "ImagingAlgorithms", "libxml2::libxml2"])
