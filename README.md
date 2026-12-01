@@ -240,11 +240,12 @@ program at a time; migrated so far: `tLogging` (pilot), `tFillHole`, `tNoiseImag
   program and registers every `TEST()` as its own ctest case;
 * a QTest slot that never ran (private helper) stays an uncalled function, not a `DISABLED_` test:
   ctest counts discovered disabled tests as failed;
-* `qDebug()` output becomes `std::cout`.
-
-`TimerTests.test_BasicTiming` (tKIPLTimers) compares process CPU time with wall time and fails on a busy
-machine, because idle OpenBLAS worker threads spin and add CPU time; the Qt Test version fails the
-same way. `OPENBLAS_NUM_THREADS=1` avoids it.
+* `qDebug()` output becomes `std::cout`;
+* ctest runs every `TEST()` in its own process, so a test no longer profits from what ran before it in
+  the same program. `TimerTests.test_BasicTiming` (tKIPLTimers) compares process CPU time with wall time;
+  in a fresh process OpenBLAS's worker threads are still spinning after start-up and add CPU time (in the
+  Qt Test program `test_case1` ran first). tKIPLTimers therefore sets `OPENBLAS_NUM_THREADS=1`
+  (`nicore_add_gtest(... ENVIRONMENT ...)`).
 
 ## Continuous integration
 
