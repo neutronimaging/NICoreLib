@@ -25,4 +25,4 @@ function(nicore_add_gtest target)
   endif()
 endfunction()
 
-nicore_add_gtest(tTestSupport tests/tst_compare.cpp)
+nicore_add_gtest(tTestSupport tests/tst_compare.cpp tests/tst_timed.cpp)
