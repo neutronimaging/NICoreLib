@@ -1,6 +1,7 @@
-#include <QString>
-#include <QtTest>
-#include <QDebug>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
+
+#include <iostream>
 
 #include <sstream>
 #include <list>
@@ -23,26 +24,14 @@ namespace fs = std::filesystem;
 #include <strings/filenames.h>
 #include <folders.h>
 
-class TReaderConfigTest : public QObject
+// Fixture: Qt Test built one object for all test functions; GoogleTest builds the fixture (and runs its
+// constructor) for every test.
+class TReaderConfigTest : public ::testing::Test
 {
-    Q_OBJECT
-
-public:
+protected:
     TReaderConfigTest();
     std::vector<float> goldenAngles(int n, int start, float arc);
-
-
-private Q_SLOTS:
-    void testAnalyzeFileExt();
-    void testDataSetBase();
-    void testBuildFileListAngles();
-    void testImageSize();
-    void testRead();
-    void testCroppedRead();
-    void testGetDose();
-    void testCreateDirectories();
-
-private:
+protected:
     kipl::base::TImage<float> gradimg;
 };
 
@@ -70,73 +59,73 @@ std::vector<float> TReaderConfigTest::goldenAngles(int n, int start, float arc)
    return gv;
 }
 
-void TReaderConfigTest::testAnalyzeFileExt()
+TEST_F(TReaderConfigTest, testAnalyzeFileExt)
 {
     // Tests functions in analyzefileext.h
     readers::eExtensionTypes et;
-    string2enum("txt", et);  QCOMPARE(et,readers::ExtensionTXT);
-    string2enum(".txt", et);  QCOMPARE(et,readers::ExtensionTXT);
-    string2enum("tXt", et);  QCOMPARE(et,readers::ExtensionTXT);
+    string2enum("txt", et);  NICORE_COMPARE(et, readers::ExtensionTXT);
+    string2enum(".txt", et);  NICORE_COMPARE(et, readers::ExtensionTXT);
+    string2enum("tXt", et);  NICORE_COMPARE(et, readers::ExtensionTXT);
 
-    string2enum("dmp", et);  QCOMPARE(et,readers::ExtensionDMP);
-    string2enum("dat", et);  QCOMPARE(et,readers::ExtensionDAT);
-    string2enum("xml", et);  QCOMPARE(et,readers::ExtensionXML);
-    string2enum("raw", et);  QCOMPARE(et,readers::ExtensionRAW);
-    string2enum("fit", et);  QCOMPARE(et,readers::ExtensionFITS);
-    string2enum("fts", et);  QCOMPARE(et,readers::ExtensionFITS);
-    string2enum("fits", et); QCOMPARE(et,readers::ExtensionFITS);
-    string2enum("png", et);  QCOMPARE(et,readers::ExtensionPNG);
-    string2enum("jpg", et);  QCOMPARE(et,readers::ExtensionJPG);
-    string2enum("jpeg", et); QCOMPARE(et,readers::ExtensionJPG);
-    string2enum("tif", et);  QCOMPARE(et,readers::ExtensionTIFF);
-    string2enum("tiff", et); QCOMPARE(et,readers::ExtensionTIFF);
-    string2enum("hdf", et);  QCOMPARE(et,readers::ExtensionHDF5);
-    string2enum("hdf4", et); QCOMPARE(et,readers::ExtensionHDF4);
-    string2enum("hd4", et);  QCOMPARE(et,readers::ExtensionHDF4);
-    string2enum("hdf5", et); QCOMPARE(et,readers::ExtensionHDF5);
-    string2enum("hd5", et);  QCOMPARE(et,readers::ExtensionHDF5);
-    string2enum("seq", et); QCOMPARE(et,readers::ExtensionSEQ);
+    string2enum("dmp", et);  NICORE_COMPARE(et, readers::ExtensionDMP);
+    string2enum("dat", et);  NICORE_COMPARE(et, readers::ExtensionDAT);
+    string2enum("xml", et);  NICORE_COMPARE(et, readers::ExtensionXML);
+    string2enum("raw", et);  NICORE_COMPARE(et, readers::ExtensionRAW);
+    string2enum("fit", et);  NICORE_COMPARE(et, readers::ExtensionFITS);
+    string2enum("fts", et);  NICORE_COMPARE(et, readers::ExtensionFITS);
+    string2enum("fits", et); NICORE_COMPARE(et, readers::ExtensionFITS);
+    string2enum("png", et);  NICORE_COMPARE(et, readers::ExtensionPNG);
+    string2enum("jpg", et);  NICORE_COMPARE(et, readers::ExtensionJPG);
+    string2enum("jpeg", et); NICORE_COMPARE(et, readers::ExtensionJPG);
+    string2enum("tif", et);  NICORE_COMPARE(et, readers::ExtensionTIFF);
+    string2enum("tiff", et); NICORE_COMPARE(et, readers::ExtensionTIFF);
+    string2enum("hdf", et);  NICORE_COMPARE(et, readers::ExtensionHDF5);
+    string2enum("hdf4", et); NICORE_COMPARE(et, readers::ExtensionHDF4);
+    string2enum("hd4", et);  NICORE_COMPARE(et, readers::ExtensionHDF4);
+    string2enum("hdf5", et); NICORE_COMPARE(et, readers::ExtensionHDF5);
+    string2enum("hd5", et);  NICORE_COMPARE(et, readers::ExtensionHDF5);
+    string2enum("seq", et); NICORE_COMPARE(et, readers::ExtensionSEQ);
 
-    QVERIFY_THROWS_EXCEPTION(kipl::base::KiplException,{string2enum("xyz",et);});
-    QCOMPARE(enum2string(readers::ExtensionTXT),std::string("txt"));
-    QCOMPARE(enum2string(readers::ExtensionDMP),std::string("dmp"));
-    QCOMPARE(enum2string(readers::ExtensionDAT),std::string("dat"));
-    QCOMPARE(enum2string(readers::ExtensionXML),std::string("xml"));
-    QCOMPARE(enum2string(readers::ExtensionRAW),std::string("raw"));
-    QCOMPARE(enum2string(readers::ExtensionFITS),std::string("fit"));
-    QCOMPARE(enum2string(readers::ExtensionPNG),std::string("png"));
-    QCOMPARE(enum2string(readers::ExtensionJPG),std::string("jpg"));
-    QCOMPARE(enum2string(readers::ExtensionTIFF),std::string("tif"));
-    QCOMPARE(enum2string(readers::ExtensionHDF),std::string("hdf"));
-    QCOMPARE(enum2string(readers::ExtensionHDF4),std::string("hd4"));
-    QCOMPARE(enum2string(readers::ExtensionHDF5),std::string("hd5"));
-    QCOMPARE(enum2string(readers::ExtensionSEQ),std::string("seq"));
+    ASSERT_THROW({string2enum("xyz",et);}, kipl::base::KiplException);
+    NICORE_COMPARE(enum2string(readers::ExtensionTXT), std::string("txt"));
+    NICORE_COMPARE(enum2string(readers::ExtensionDMP), std::string("dmp"));
+    NICORE_COMPARE(enum2string(readers::ExtensionDAT), std::string("dat"));
+    NICORE_COMPARE(enum2string(readers::ExtensionXML), std::string("xml"));
+    NICORE_COMPARE(enum2string(readers::ExtensionRAW), std::string("raw"));
+    NICORE_COMPARE(enum2string(readers::ExtensionFITS), std::string("fit"));
+    NICORE_COMPARE(enum2string(readers::ExtensionPNG), std::string("png"));
+    NICORE_COMPARE(enum2string(readers::ExtensionJPG), std::string("jpg"));
+    NICORE_COMPARE(enum2string(readers::ExtensionTIFF), std::string("tif"));
+    NICORE_COMPARE(enum2string(readers::ExtensionHDF), std::string("hdf"));
+    NICORE_COMPARE(enum2string(readers::ExtensionHDF4), std::string("hd4"));
+    NICORE_COMPARE(enum2string(readers::ExtensionHDF5), std::string("hd5"));
+    NICORE_COMPARE(enum2string(readers::ExtensionSEQ), std::string("seq"));
 
-    QVERIFY_THROWS_EXCEPTION(kipl::base::KiplException,{enum2string(static_cast<readers::eExtensionTypes>(999));});
-    QCOMPARE(readers::GetFileExtensionType("test.fits"),readers::ExtensionFITS);
-    QCOMPARE(readers::GetFileExtensionType("test000.tif"),readers::ExtensionTIFF);
-    QCOMPARE(readers::GetFileExtensionType("test.tif.fits"),readers::ExtensionFITS);
+    ASSERT_THROW({enum2string(static_cast<readers::eExtensionTypes>(999));}, kipl::base::KiplException);
+    NICORE_COMPARE(readers::GetFileExtensionType("test.fits"), readers::ExtensionFITS);
+    NICORE_COMPARE(readers::GetFileExtensionType("test000.tif"), readers::ExtensionTIFF);
+    NICORE_COMPARE(readers::GetFileExtensionType("test.tif.fits"), readers::ExtensionFITS);
 
     std::ostringstream msg;
 
     msg<<readers::ExtensionDAT<<","<<readers::ExtensionFITS;
-    QCOMPARE(msg.str(),std::string("dat,fit"));
+    NICORE_COMPARE(msg.str(), std::string("dat,fit"));
 }
 
-void TReaderConfigTest::testDataSetBase()
+TEST_F(TReaderConfigTest, testDataSetBase)
 {
     FileSet l1,l2;
 
-    QCOMPARE(l1.m_nFirst,0);
-    QCOMPARE(l1.m_nLast,99);
-    QCOMPARE(l1.m_nStep,1);
-    QCOMPARE(l1.m_nStride,1);
-    QCOMPARE(l1.m_nRepeat,1);
-    QCOMPARE(l1.getId(),0);
-    QCOMPARE(l2.getId(),1);
-    QCOMPARE(l1.m_sFilemask,std::string("image_####.tif"));
-    QCOMPARE(l1.m_sVariableName,std::string("image"));
-    QVERIFY(l1.m_nSkipList.empty());
+    NICORE_COMPARE(l1.m_nFirst, 0);
+    NICORE_COMPARE(l1.m_nLast, 99);
+    NICORE_COMPARE(l1.m_nStep, 1);
+    NICORE_COMPARE(l1.m_nStride, 1);
+    NICORE_COMPARE(l1.m_nRepeat, 1);
+    NICORE_COMPARE(l1.getId(), 0);
+    NICORE_COMPARE(l2.getId(), 1);
+    NICORE_COMPARE(l1.m_sFilemask, std::string("image_####.tif"));
+    NICORE_COMPARE(l1.m_sVariableName, std::string("image"));
+    ASSERT_TRUE(l1.m_nSkipList.empty());
 
     std::string xml;
     xml="<first>10</first>\n"
@@ -149,35 +138,34 @@ void TReaderConfigTest::testDataSetBase()
         "<skiplist>1 2 3 4</skiplist>\n";
 
     l1.ParseXML(xml);
-    QCOMPARE(l1.m_nFirst,10);
-    QCOMPARE(l1.m_nLast,200);
-    QCOMPARE(l1.m_nStep,11);
-    QCOMPARE(l1.m_nStride,20);
-    QCOMPARE(l1.m_nRepeat,5);
+    NICORE_COMPARE(l1.m_nFirst, 10);
+    NICORE_COMPARE(l1.m_nLast, 200);
+    NICORE_COMPARE(l1.m_nStep, 11);
+    NICORE_COMPARE(l1.m_nStride, 20);
+    NICORE_COMPARE(l1.m_nRepeat, 5);
 
-    QCOMPARE(l1.m_sFilemask,std::string("new_####.tif"));
-    QCOMPARE(l1.m_sVariableName,std::string("new"));
-    QCOMPARE(l1.m_nSkipList.size(),size_t(4));
+    NICORE_COMPARE(l1.m_sFilemask, std::string("new_####.tif"));
+    NICORE_COMPARE(l1.m_sVariableName, std::string("new"));
+    NICORE_COMPARE(l1.m_nSkipList.size(), size_t(4));
 
     std::string xml2=l1.WriteXML(0);
 
     l2.ParseXML(xml2);
-    QCOMPARE(l1.m_nFirst,  l2.m_nFirst);
-    QCOMPARE(l1.m_nLast,   l2.m_nLast);
-    QCOMPARE(l1.m_nStep,   l2.m_nStep);
-    QCOMPARE(l1.m_nStride, l2.m_nStride);
-    QCOMPARE(l1.m_nRepeat, l2.m_nRepeat);
+    NICORE_COMPARE(l1.m_nFirst, l2.m_nFirst);
+    NICORE_COMPARE(l1.m_nLast, l2.m_nLast);
+    NICORE_COMPARE(l1.m_nStep, l2.m_nStep);
+    NICORE_COMPARE(l1.m_nStride, l2.m_nStride);
+    NICORE_COMPARE(l1.m_nRepeat, l2.m_nRepeat);
 
-    QCOMPARE(l1.m_sFilemask, l2.m_sFilemask);
-    QCOMPARE(l1.m_sVariableName, l2.m_sVariableName);
-    QCOMPARE(l1.m_nSkipList.size(),l2.m_nSkipList.size());
+    NICORE_COMPARE(l1.m_sFilemask, l2.m_sFilemask);
+    NICORE_COMPARE(l1.m_sVariableName, l2.m_sVariableName);
+    NICORE_COMPARE(l1.m_nSkipList.size(), l2.m_nSkipList.size());
 
 //    kipl::base::TImage<float,2> Load(int idx, kipl::base::eImageRotate rot, kipl::base::eImageFlip flip, size_t *crop=nullptr);
 //    kipl::base::TImage<float,3> Load(kipl::base::eImageRotate rot,kipl::base::eImageFlip flip, size_t *crop=nullptr);
-
 }
 
-void TReaderConfigTest::testBuildFileListAngles()
+TEST_F(TReaderConfigTest, testBuildFileListAngles)
 {
     std::vector<FileSet> il;
     FileSet fs;
@@ -186,23 +174,23 @@ void TReaderConfigTest::testBuildFileListAngles()
     il.push_back(fs);
 
     std::map<float,std::string> list1=BuildProjectionFileList(il, 0, 0, 180);
-    QCOMPARE(list1.size(),static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
+    NICORE_COMPARE(list1.size(), static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
     float angle=0.0f;
     for (auto & item : list1)
     {
-        QCOMPARE(item.first,angle);
+        NICORE_COMPARE(item.first, angle);
         angle+=1;
     }
 
     // Starting from zero index
     std::map<float,std::string> list2=BuildProjectionFileList(il, 1, 0, 180);
-    QCOMPARE(list2.size(),static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
+    NICORE_COMPARE(list2.size(), static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
     auto gv=goldenAngles(11,0,180.0f);
     std::sort(gv.begin(),gv.end());
     auto git=gv.begin();
     for (auto & item : list2)
     {
-        QCOMPARE(item.first,*git);
+        NICORE_COMPARE(item.first, *git);
         ++git;
     }
 
@@ -214,13 +202,13 @@ void TReaderConfigTest::testBuildFileListAngles()
     fs3.m_nLast=20;
     il3.push_back(fs3);
     std::map<float,std::string> list4=BuildProjectionFileList(il3, 1, 0, 180);
-    QCOMPARE(list4.size(),static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
+    NICORE_COMPARE(list4.size(), static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
     auto gv2=goldenAngles(11,10,180.0f);
     std::sort(gv2.begin(),gv2.end());
     git=gv2.begin();
     for (auto & item : list4)
     {
-        QCOMPARE(item.first,*git);
+        NICORE_COMPARE(item.first, *git);
         ++git;
     }
 
@@ -232,11 +220,11 @@ void TReaderConfigTest::testBuildFileListAngles()
     fs2.m_nLast=20;
     il2.push_back(fs2);
     std::map<float,std::string> list3=BuildProjectionFileList(il2, 1, 10, 180);
-    QCOMPARE(list3.size(),static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
+    NICORE_COMPARE(list3.size(), static_cast<size_t>(fs.m_nLast-fs.m_nFirst+1));
     git=gv.begin();
     for (auto & item : list3)
     {
-        QCOMPARE(item.first,*git);
+        NICORE_COMPARE(item.first, *git);
         ++git;
     }
 
@@ -248,60 +236,60 @@ void TReaderConfigTest::testBuildFileListAngles()
     fs4.m_nLast=30;
     il4.push_back(fs4);
     std::map<float,std::string> list5=BuildProjectionFileList(il4, 1, 10, 180);
-    QCOMPARE(list5.size(),static_cast<size_t>(fs4.m_nLast-fs4.m_nFirst+1));
+    NICORE_COMPARE(list5.size(), static_cast<size_t>(fs4.m_nLast-fs4.m_nFirst+1));
 
     git=gv2.begin();
     for (auto & item : list5)
     {
-        QCOMPARE(item.first,*git);
+        NICORE_COMPARE(item.first, *git);
         ++git;
     }
 }
 
-void TReaderConfigTest::testImageSize()
+TEST_F(TReaderConfigTest, testImageSize)
 {
     ImageReader reader;
 
     auto dimstiff = reader.imageSize("testread.tif");
-    qDebug() << dimstiff[0] << dimstiff[1] << dimstiff[2];
-    QCOMPARE(dimstiff[0],gradimg.Size(0));
-    QCOMPARE(dimstiff[1],gradimg.Size(1));
-    QCOMPARE(dimstiff[2],1UL);
-    QCOMPARE(dimstiff.size(),3UL);
+    std::cout << dimstiff[0] << " " << dimstiff[1] << " " << dimstiff[2] << std::endl;
+    NICORE_COMPARE(dimstiff[0], gradimg.Size(0));
+    NICORE_COMPARE(dimstiff[1], gradimg.Size(1));
+    NICORE_COMPARE(dimstiff[2], 1UL);
+    NICORE_COMPARE(dimstiff.size(), 3UL);
 
     auto dimsfits = reader.imageSize("testread.fits");
-    qDebug() << dimsfits[0] << dimsfits[1] << dimsfits[2];
-    QCOMPARE(dimsfits[0],gradimg.Size(0));
-    QCOMPARE(dimsfits[1],gradimg.Size(1));
-    QCOMPARE(dimsfits[2],1UL);
-    QCOMPARE(dimsfits.size(),3UL);
+    std::cout << dimsfits[0] << " " << dimsfits[1] << " " << dimsfits[2] << std::endl;
+    NICORE_COMPARE(dimsfits[0], gradimg.Size(0));
+    NICORE_COMPARE(dimsfits[1], gradimg.Size(1));
+    NICORE_COMPARE(dimsfits[2], 1UL);
+    NICORE_COMPARE(dimsfits.size(), 3UL);
 
-     QVERIFY_THROWS_EXCEPTION(ReaderException,reader.imageSize("dfgdgdfbvxssrgsxdf.fits"));
+     ASSERT_THROW(reader.imageSize("dfgdgdfbvxssrgsxdf.fits"), ReaderException);
 }
 
-void TReaderConfigTest::testRead()
+TEST_F(TReaderConfigTest, testRead)
 {
 
     ImageReader reader;
 
     auto tmp = reader.Read("testread.tif");
 
-    QCOMPARE(tmp.Size(0),gradimg.Size(0));
-    QCOMPARE(tmp.Size(1),gradimg.Size(1));
+    NICORE_COMPARE(tmp.Size(0), gradimg.Size(0));
+    NICORE_COMPARE(tmp.Size(1), gradimg.Size(1));
 
     for (size_t i=0; i<gradimg.Size(); ++i)
-        QCOMPARE(tmp[i],gradimg[i]);
+        NICORE_COMPARE(tmp[i], gradimg[i]);
 
     auto tmpfits = reader.Read("testread.fits");
 
-    QCOMPARE(tmpfits.Size(0),gradimg.Size(0));
-    QCOMPARE(tmpfits.Size(1),gradimg.Size(1));
+    NICORE_COMPARE(tmpfits.Size(0), gradimg.Size(0));
+    NICORE_COMPARE(tmpfits.Size(1), gradimg.Size(1));
 
     for (size_t i=0; i<gradimg.Size(); ++i)
-        QCOMPARE(tmpfits[i],gradimg[i]);
+        NICORE_COMPARE(tmpfits[i], gradimg[i]);
 }
 
-void TReaderConfigTest::testCroppedRead()
+TEST_F(TReaderConfigTest, testCroppedRead)
 { 
     ImageReader reader;
 
@@ -309,32 +297,32 @@ void TReaderConfigTest::testCroppedRead()
 
     auto tmp = reader.Read("testread.tif", kipl::base::ImageFlipNone, kipl::base::ImageRotateNone,1.0f,roi);
 
-    QCOMPARE(tmp.Size(0),roi[2]-roi[0]);
-    QCOMPARE(tmp.Size(1),roi[3]-roi[1]);
+    NICORE_COMPARE(tmp.Size(0), roi[2]-roi[0]);
+    NICORE_COMPARE(tmp.Size(1), roi[3]-roi[1]);
 
     size_t idx=0UL;
     for (size_t  y = roi[1]; y < roi[3]; ++y)
         for (size_t x = roi[0]; x < roi[2]; ++x, ++idx)
-            QCOMPARE(tmp[idx],gradimg(x,y));
+            NICORE_COMPARE(tmp[idx], gradimg(x,y));
 
     std::vector<size_t> roi2={200,20,30,30};
 
-    QVERIFY_THROWS_EXCEPTION(ReaderException,{
+    ASSERT_THROW({
                                  auto t=reader.Read("testread.tif", kipl::base::ImageFlipNone, kipl::base::ImageRotateNone,1.0f,roi2);
-                             });
+                             }, ReaderException);
 
     auto tmpfits = reader.Read("testread.fits", kipl::base::ImageFlipNone, kipl::base::ImageRotateNone,1.0f,roi);
 
-    QCOMPARE(tmpfits.Size(0),roi[2]-roi[0]);
-    QCOMPARE(tmpfits.Size(1),roi[3]-roi[1]);
+    NICORE_COMPARE(tmpfits.Size(0), roi[2]-roi[0]);
+    NICORE_COMPARE(tmpfits.Size(1), roi[3]-roi[1]);
 
     idx=0UL;
     for (size_t  y = roi[1]; y < roi[3]; ++y)
         for (size_t x = roi[0]; x < roi[2]; ++x, ++idx)
-            QCOMPARE(tmpfits[idx],gradimg(x,y));
+            NICORE_COMPARE(tmpfits[idx], gradimg(x,y));
 }
 
-void TReaderConfigTest::testGetDose()
+TEST_F(TReaderConfigTest, testGetDose)
 {
     ImageReader reader;
     std::vector<size_t> doseROI={20,20,30,30};
@@ -350,14 +338,12 @@ void TReaderConfigTest::testGetDose()
     float refDose = 0.0f;
     kipl::math::median(means,&refDose);
 
-    QCOMPARE(dose,refDose);
-
+    NICORE_COMPARE(dose, refDose);
 }
 
-void TReaderConfigTest::testCreateDirectories()
+TEST_F(TReaderConfigTest, testCreateDirectories)
 {
     // void CheckFolders(const std::string &path, bool create);
-
 
     std::string path1 = "a/b/c";
     kipl::strings::filenames::CheckPathSlashes(path1,false);
@@ -366,12 +352,12 @@ void TReaderConfigTest::testCreateDirectories()
     }
     catch (std::filesystem::filesystem_error &e)
     {
-        qDebug() << e.what();
+        std::cout << e.what() << std::endl;
     }
 
-    QVERIFY_THROWS_EXCEPTION(ReaderException,{ CheckFolders(path1,false); });
+    ASSERT_THROW({ CheckFolders(path1,false); }, ReaderException);
     CheckFolders(path1,true);
-    QVERIFY(fs::is_directory(path1));
+    ASSERT_TRUE(fs::is_directory(path1));
 
     CheckFolders(path1,true);
 
@@ -380,18 +366,6 @@ void TReaderConfigTest::testCreateDirectories()
     std::string path2 = "a2/b/c/";
     kipl::strings::filenames::CheckPathSlashes(path2,true);
     CheckFolders(path2,true);
-    QVERIFY(fs::is_directory(path2));
+    ASSERT_TRUE(fs::is_directory(path2));
     fs::remove_all("a2");
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TReaderConfigTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TReaderConfigTest)
-#endif
-
-
-#include "tst_treaderconfigtest.moc"
