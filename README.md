@@ -247,10 +247,11 @@ Check each converted program twice against the Qt Test version: the whole progra
   ctest counts discovered disabled tests as failed;
 * `qDebug()` output becomes `std::cout`; `QDir`/`QFile` become `std::filesystem`/`std::ofstream`;
 * ctest runs every `TEST()` in its own process, so a test no longer profits from what ran before it in
-  the same program. `TimerTests.test_BasicTiming` (tKIPLTimers) compares process CPU time with wall time;
-  in a fresh process OpenBLAS's worker threads are still spinning after start-up and add CPU time (in the
-  Qt Test program `test_case1` ran first). tKIPLTimers therefore sets `OPENBLAS_NUM_THREADS=1`
-  (`nicore_add_gtest(... ENVIRONMENT ...)`).
+  the same program (`nicore_add_gtest(... ENVIRONMENT ...)` sets variables for one program's tests if needed);
+* timing tests compare wall time with wall time: `TimerTests.test_BasicTiming` checks that kipl's Timer lies
+  between two `steady_clock` intervals read just inside and just outside `Tic()`/`Toc()`. The Qt Test version
+  compared it with the process CPU time (`std::clock`) within 5%, which failed on loaded machines and CI
+  runners in both directions (spinning OpenBLAS threads; a paused process).
 
 ## Continuous integration
 
