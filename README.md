@@ -70,6 +70,7 @@ pixi run build-python     # libraries and python modules, no unit tests (no Qt n
 pixi run test-core        # build, then ctest
 pixi run test-python      # build, then pytest
 pixi run create-package   # Conan package nicorelib/<version> in the local Conan cache
+pixi run create-package-static   # the same with static libraries and static dependencies
 pixi run clean            # remove ../build-NICoreLib
 ```
 
@@ -110,6 +111,12 @@ python -c "import imgalg, advfilters, imgio"
 `conan create` (or `pixi run create-package`) makes a Conan package `nicorelib/<version>` with the
 six libraries and their headers (no unit tests, no python modules). The package has one component
 per library; each brings its dependencies with it.
+
+Option `shared` (default `True`): with `-o "nicorelib/*:shared=False"` the libraries and all their
+dependencies are static, so a consumer links one self-contained binary (no shared libraries to
+deploy; the linker takes only the objects it uses). On Windows the static package defines the
+`<NAME>_LIBRARY` export macros for its consumers. Consumers do not get OpenMP compile flags; a static
+kipl adds the OpenMP runtime (`gomp`) on Linux.
 
 | CMake target | Requires |
 |---|---|
@@ -211,8 +218,8 @@ binaries without building.
 ## Continuous integration
 
 * `build-core.yml`: libraries and unit tests on Windows, Ubuntu and macOS (`pixi run build-core`,
-  `pixi run run-ctest`), then `pixi run create-package`, which also builds and runs
-  `test_package`. Failed Qt tests are rerun with a Qt log, and the logs are archived.
+  `pixi run run-ctest`), then `pixi run create-package` and `pixi run create-package-static`, which
+  also build and run `test_package`. Failed Qt tests are rerun with a Qt log, and the logs are archived.
 * `build-python-bindings.yml`: python modules for Python 3.11, 3.12 and 3.13 on all three
   platforms (`pixi run build-python`, `pixi run pytest`); the modules are archived as artifacts.
 
@@ -221,8 +228,8 @@ Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan
 ## Notes
 
 * OpenBLAS is built for a CPU baseline so that cached binaries run on any CI runner: x86_64 with
-  `TARGET=HASWELL` (AVX2), Linux and macOS with `DYNAMIC_ARCH`; local macOS builds use `VORTEX`
-  (OpenBLAS 0.3.30 with `DYNAMIC_ARCH` does not link with Apple clang 21).
+  `TARGET=HASWELL` (AVX2) and, on Linux, `DYNAMIC_ARCH`; macOS arm64 with `TARGET=VORTEX` (Apple M1,
+  runs on all Apple Silicon; OpenBLAS 0.3.30 with `DYNAMIC_ARCH` does not link with Apple clang 21).
 * CMake 4.5 breaks the FFTW 3.3.10 recipe build; `pixi.toml` keeps CMake below 4.5.
 * Licence: GNU General Public License v3.0 ([LICENSE](LICENSE)), as for
   [imagingsuite](https://github.com/neutronimaging/imagingsuite), where the code comes from.
