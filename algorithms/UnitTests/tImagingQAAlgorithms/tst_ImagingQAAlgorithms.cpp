@@ -1,7 +1,7 @@
-#include <QString>
-#include <QtTest>
-#include <QDebug>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
 
+#include <iostream>
 
 #include <base/timage.h>
 #include <base/index2coord.h>
@@ -13,43 +13,29 @@
 #include <filters/filter.h>
 #include <strings/filenames.h>
 
+// contrastsampleanalysis.h uses std::list without including <list> (the Qt Test headers used to provide it)
+#include <list>
 #include <contrastsampleanalysis.h>
 #include <resolutionestimators.h>
 #include <profileextractor.h>
 
-
-class TImagingQAAlgorithmsTest : public QObject
+// Fixture: Qt Test built one object for all test functions; GoogleTest builds the fixture (and runs its
+// constructor) for every test.
+class TImagingQAAlgorithmsTest : public ::testing::Test
 {
-    Q_OBJECT
-
-public:
+protected:
     TImagingQAAlgorithmsTest();
     kipl::base::TImage<float, 2> makeEdgeImage(size_t N, float sigma, const std::vector<float> &coefs);
     kipl::base::TImage<float, 2> makeEdgeImage(size_t N, float sigma, float angle);
-
-private Q_SLOTS:
-    void testContrastSampleAnalysis();
-    void testResEstAdmin();
-    void testResEstAlg();
-    void testProfileExtractor();
-
-private:
+protected:
     std::string data_path;
 };
 
 TImagingQAAlgorithmsTest::TImagingQAAlgorithmsTest()
 {
-    data_path = QT_TESTCASE_BUILDDIR;
-    #ifdef __APPLE__
-        data_path = data_path + "/../../../../../../TestData/";
-    #elif defined(__linux__)
-        data_path = data_path + "/../../../../../../TestData/";
-    #else
-        data_path = data_path + "/../../../../../TestData/";
-    #endif
+    data_path = nicore::test::dataPath();
     kipl::strings::filenames::CheckPathSlashes(data_path,true);
 }
-
 
 kipl::base::TImage<float,2> TImagingQAAlgorithmsTest::makeEdgeImage(size_t N, float sigma, float angle)
 {
@@ -87,9 +73,10 @@ kipl::base::TImage<float,2> TImagingQAAlgorithmsTest::makeEdgeImage(size_t N, fl
 
     return img;
 }
-void TImagingQAAlgorithmsTest::testContrastSampleAnalysis()
+
+TEST_F(TImagingQAAlgorithmsTest, testContrastSampleAnalysis)
 {
-  //  QSKIP("Skipping due to save time");
+  //  GTEST_SKIP() << "Skipping due to save time";
     ImagingQAAlgorithms::ContrastSampleAnalysis csa;
     const size_t N=512;
     std::vector<size_t> dims={N,N};
@@ -116,16 +103,15 @@ void TImagingQAAlgorithmsTest::testContrastSampleAnalysis()
     csa.setImage(orig);
 
     csa.analyzeContrast(resolution);
-
 }
 
-void TImagingQAAlgorithmsTest::testResEstAdmin()
+TEST_F(TImagingQAAlgorithmsTest, testResEstAdmin)
 {
     ImagingQAAlgorithms::ResolutionEstimator re;
 
     double s=1.0;
     re.setPixelSize(s);
-    QCOMPARE(re.pixelSize(),s);
+    NICORE_COMPARE(re.pixelSize(), s);
     const size_t N=21;
 
     double ddata[N]={0.00000000e+00,   0.00000000e+00,   0.00000000e+00,
@@ -138,39 +124,37 @@ void TImagingQAAlgorithmsTest::testResEstAdmin()
     float fdata[N];
 \
     re.setProfile(ddata, N);
-    QCOMPARE(re.size(),N);
+    NICORE_COMPARE(re.size(), N);
 
     auto rdata = re.profile();
-    QCOMPARE(rdata.size(),N);
+    NICORE_COMPARE(rdata.size(), N);
 
     for (size_t i=0; i<N; ++i)
-        QCOMPARE(rdata[i],ddata[i]);
+        NICORE_COMPARE(rdata[i], ddata[i]);
 
     re.clear();
-    QCOMPARE(re.size(),0);
+    NICORE_COMPARE(re.size(), 0);
 
     std::copy_n(ddata,N,fdata);
     std::fill_n(rdata.begin(),N,0.0);
 
     re.setProfile(fdata, N);
-    QCOMPARE(re.size(),N);
-
+    NICORE_COMPARE(re.size(), N);
 
     auto rdata2=re.profile();
 
-    QCOMPARE(rdata2.size(),N);
+    NICORE_COMPARE(rdata2.size(), N);
 
     for (size_t i=0; i<N; ++i)
     {
-        QCOMPARE(rdata2[i],fdata[i]);
+        NICORE_COMPARE(rdata2[i], fdata[i]);
     }
 //    void   setProfile(double *p, int N, double d=1.0);
 //    void   setProfile(std::vector<double> &p, double d=1.0);
 //    void   setProfile(std::vector<float> &p, double d=1.0);
-
 }
 
-void TImagingQAAlgorithmsTest::testResEstAlg()
+TEST_F(TImagingQAAlgorithmsTest, testResEstAlg)
 {
     ImagingQAAlgorithms::ResolutionEstimator re;
 
@@ -189,12 +173,12 @@ void TImagingQAAlgorithmsTest::testResEstAlg()
                    3.54465108e+00,   3.54465108e+00,   3.54465108e+00};
 
     re.setProfile(data, N);
-    QCOMPARE(re.size(),N);
+    NICORE_COMPARE(re.size(), N);
 
-    QVERIFY(fabs(re.FWHM()-sigma*2*sqrt(log(2)))<0.001);
+    ASSERT_TRUE(fabs(re.FWHM()-sigma*2*sqrt(log(2)))<0.001);
 }
 
-void TImagingQAAlgorithmsTest::testProfileExtractor()
+TEST_F(TImagingQAAlgorithmsTest, testProfileExtractor)
 {
     size_t N = 50;
     std::vector<float> coefs = {N/2.0f,0.1f};
@@ -213,8 +197,8 @@ void TImagingQAAlgorithmsTest::testProfileExtractor()
     auto dmap=p.distanceMap(img.dims());
     kipl::io::WriteTIFF(dmap,"edgedistmap.tif",kipl::base::Float32);
 
-    QVERIFY(fabs(p.coefficients()[0]/coefs[0]-1)<0.01);
-    QVERIFY(fabs(p.coefficients()[1]/coefs[1]-1)<0.01);
+    ASSERT_TRUE(fabs(p.coefficients()[0]/coefs[0]-1)<0.01);
+    ASSERT_TRUE(fabs(p.coefficients()[1]/coefs[1]-1)<0.01);
 
     kipl::base::TImage<float,2> img2;
     std::string fname= data_path+"2D/tiff/raw_edge.tif";
@@ -224,19 +208,6 @@ void TImagingQAAlgorithmsTest::testProfileExtractor()
     p.saveImages = false;
     profile=p.getProfile(img2);
 
-    qDebug() << "Profile length = "<<profile.size();
+    std::cout << "Profile length = " << " " << profile.size() << std::endl;
     kipl::io::serializeMap(profile,"profile_raw.txt");
-
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TImagingQAAlgorithmsTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TImagingQAAlgorithmsTest)
-#endif
-
-
-#include "tst_ImagingQAAlgorithms.moc"
