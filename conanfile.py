@@ -13,7 +13,7 @@ class NICoreLibRecipe(ConanFile):
 
     Two uses:
       * developer and CI builds in this checkout (`conan build .`, pixi tasks): with_tests and
-        with_python switch on the Qt6::Test unit tests and the pybind11 modules,
+        with_python switch on the GoogleTest unit tests and the pybind11 modules,
       * a Conan package for other projects (`conan create .`): libraries and headers only, one
         component per library (nicorelib::kipl, nicorelib::ImagingAlgorithms, ...).
     """
@@ -26,7 +26,7 @@ class NICoreLibRecipe(ConanFile):
     options = {
         "shared": [True, False],        # shared libraries (default); static for self-contained consumers
         "fPIC": [True, False],
-        "with_tests": [True, False],    # unit tests: GoogleTest, and Qt6::Test until migrated (needs QTPATH)
+        "with_tests": [True, False],    # GoogleTest unit tests (gtest from Conan)
         "with_python": [True, False],   # pybind11 python modules
     }
     default_options = {
@@ -154,16 +154,6 @@ class NICoreLibRecipe(ConanFile):
             if len(dep.cpp_info.libdirs)>0:
                 copy(self, "*.so*", dep.cpp_info.libdirs[0], self.lib_folder)
                 copy(self, "*.dylib", dep.cpp_info.libdirs[0], self.lib_folder)
-
-        # Copy the Qt libraries needed by the unit tests (Qt6::Test)
-        if self.options.with_tests and "QTPATH" in os.environ:
-            qtpath = os.environ["QTPATH"]
-            for library in ["Qt6Core", "Qt6Test"]:
-                copy(self, library+".dll", os.path.join(qtpath, "bin"), bin_folder)
-                copy(self, "lib"+library+".so*", os.path.join(qtpath, "lib"), self.lib_folder)
-            if self.settings.os == "Linux":
-                for library in ["icui18n", "icudata", "icuuc"]:
-                    copy(self, "lib"+library+".so*", os.path.join(qtpath, "lib"), self.lib_folder)
 
         # The sources include <sse2neon/sse2neon.h>; the Conan package provides <sse2neon.h>.
         # On macOS the lib folder is an include directory (CMakeLists.txt), so the header is

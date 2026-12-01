@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.30)
 # only the fallback for source copies without git: keep it at the latest release tag.
 project(NICoreLib VERSION 4.5.1 LANGUAGES CXX)
 
-option(BUILD_TESTS "Build the unit tests (GoogleTest, and Qt6::Test for those not migrated yet)" ON)
+option(BUILD_TESTS "Build the GoogleTest unit tests" ON)
 option(BUILD_PYTHON "Build the pybind11 python modules" ON)
 option(BUILD_SHARED_LIBS "Build the libraries as shared libraries (Conan option shared)" ON)
 
@@ -37,11 +37,7 @@ if(NOT CMAKE_BUILD_TYPE)
   )
 endif(NOT CMAKE_BUILD_TYPE)
 
-if(BUILD_TESTS AND DEFINED ENV{QTPATH})
-  file(TO_CMAKE_PATH "$ENV{QTPATH}/lib/cmake/;${CMAKE_BINARY_DIR}/generators" PREFIX_PATH)
-else()
-  file(TO_CMAKE_PATH "${CMAKE_BINARY_DIR}/generators" PREFIX_PATH)
-endif()
+file(TO_CMAKE_PATH "${CMAKE_BINARY_DIR}/generators" PREFIX_PATH)
 file(TO_CMAKE_PATH "${PROJECT_SOURCE_DIR}/cmake/;${CMAKE_BINARY_DIR}/generators" MODULE_PATH)
 
 # For wheel builds, Conan generators are placed in the source tree by cibuildwheel's before-build
@@ -55,7 +51,6 @@ set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${PREFIX_PATH})
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${MODULE_PATH})
 message("CMAKE_PREFIX_PATH is: ${CMAKE_PREFIX_PATH}")
 message("CMAKE_MODULE_PATH is: ${CMAKE_MODULE_PATH}")
-message("QTPATH is: $ENV{QTPATH}")
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG TRUE)
 if(BUILD_PYTHON)
   find_package(Python3 COMPONENTS Interpreter Development.Module)
@@ -195,7 +190,7 @@ endfunction()
 # Core libraries
 add_subdirectory(kipl/kipl)
 
-# Unit tests: GoogleTest (testsupport/, migrated programs) and Qt6::Test (the others, until migrated)
+# Unit tests: GoogleTest (testsupport/: gtest from Conan, nicore_test.h, nicore_add_gtest)
 if(BUILD_TESTS)
   add_subdirectory(testsupport)
   add_test_subdirectory(kipl/UnitTests/tAlgorithms)

@@ -1,4 +1,4 @@
-# Builds the NICoreLib C++ libraries and runs the unit tests (ctest; GoogleTest and Qt6::Test)
+# Builds the NICoreLib C++ libraries and runs the GoogleTest unit tests (ctest)
 # on Windows, Linux and macOS. The python bindings are built and tested in
 # build-python-bindings.yml.
 name: Build core library
@@ -54,21 +54,6 @@ jobs:
         repository: neutronimaging/TestData
         path: TestData
 
-      # Only QtCore and QtTest are needed (unit tests not yet migrated to GoogleTest).
-      # cache: Qt comes from the Actions cache after the first successful run, so a run does not depend on the
-      # Qt download mirrors (a mirror connection error failed the Windows job of PR #5).
-    - name: Install Qt
-      uses: jurplel/install-qt-action@v4
-      with:
-        version: '6.8.2'
-        dir: '${{ github.workspace }}'
-        install-deps: 'true'
-        cache: 'true'
-
-    - name: Set QTPATH environment variable
-      shell: bash
-      run: echo "QTPATH=${{ env.QT_ROOT_DIR }}" >> "$GITHUB_ENV"
-
       # Conan, CMake (ctest), Ninja and patchelf from pixi.lock, as for the python bindings
     - name: Set up pixi
       uses: prefix-dev/setup-pixi@v0.11.3
@@ -111,29 +96,6 @@ jobs:
       working-directory: NICoreLib
       shell: bash
       run: pixi run create-package-static ${{ matrix.profile }}
-
-      # ctest captures no output from the Qt tests on Windows, so rerun each failed
-      # test with a Qt text log in Testing/ (archived below) and print it here.
-      # GoogleTest cases (Suite.test) have no executable of that name and are skipped with a warning.
-    - name: Rerun failed tests with Qt log
-      if: ${{ failure() && steps.tests.outcome == 'failure' }}
-      working-directory: ${{ matrix.build_root }}
-      shell: bash
-      run: |
-        for t in $(cut -d: -f2 Testing/Temporary/LastTestsFailed.log); do
-          exe=$(find bin -type f \( -name "$t" -o -name "$t.exe" \) | head -1)
-          if [ -z "$exe" ]; then echo "::warning::executable for $t not found"; continue; fi
-          echo "::group::$t ($exe)"
-          "$exe" -o "Testing/$t.txt,txt" || echo "$t exited with $?"
-          cat "Testing/$t.txt" || true
-          # Run it once more like ctest does: from the test's build directory, stdout piped
-          dir=$(find core -type d -name "$t" | head -1)
-          if [ -n "$dir" ]; then
-            echo "--- $t in $dir with piped stdout:"
-            (cd "$dir" && { "$OLDPWD/$exe" 2>&1 | tail -40; echo "$t exit code ${PIPESTATUS[0]}"; } || true)
-          fi
-          echo "::endgroup::"
-        done
 
     - name: Archive test results
       if: ${{ failure() && steps.tests.outcome == 'failure' }}

@@ -25,15 +25,14 @@ dependencies, so that other projects can use it as a Conan package.
 | `advfilters` | `algorithms/pyadvancedfilters` | AdvancedFilters (ISSfilter3D, NonLinDiffusionFilter2D/3D) |
 | `imgio` | `modules/pyimgio` | ReaderConfig (ImageReader, FileSet, buildFileList) |
 
-Other folders: `*/UnitTests` (unit tests, run by ctest; being migrated from Qt6::Test to GoogleTest,
-see [Unit tests](#unit-tests)), `testsupport` (GoogleTest helpers), `python/tests` (pytest smoke
+Other folders: `*/UnitTests` (GoogleTest unit tests, run by ctest; see [Unit tests](#unit-tests)), `testsupport` (GoogleTest helpers), `python/tests` (pytest smoke
 tests of the bindings), `profiles` (Conan profiles), `test_package` (Conan consumer check),
-`.github/workflows` (CI). `modules/ReaderGUI` needs QtAddons from imagingsuite and is not built here.
+`.github/workflows` (CI). `modules/ReaderGUI` (Qt Widgets/Charts and QtAddons) is built in imagingsuite, not here.
 
 Dependencies (from [ConanCenter](https://conan.io/center), see `conanfile.py`): armadillo,
 OpenBLAS, FFTW, libtiff, cfitsio, HDF5, libxml2, zlib, nlohmann_json, pybind11 (python modules),
 dirent (Windows), sse2neon (arm64); GoogleTest for the unit tests (not passed on to package consumers).
-Qt 6 (QtCore, QtTest) is needed only for the unit tests not yet migrated to GoogleTest.
+The build needs no Qt.
 
 ## Building
 
@@ -51,7 +50,7 @@ Prerequisites:
 
 * a C++20 compiler matching the profile (GCC, MSVC or Xcode),
 * [pixi](https://pixi.sh) (recommended), or Python with Conan ≥ 2.33, CMake 3.30–4.4 and Ninja,
-* for the unit tests: Qt 6 with `QTPATH` pointing to it (e.g. `~/Qt/6.8.2/macos`), and
+* for the unit tests:
   [TestData](https://github.com/neutronimaging/TestData) cloned next to this repository:
 
 ```bash
@@ -68,7 +67,7 @@ Linux) from `pixi.lock` and the build tasks. The Conan profile is chosen per pla
 pixi run test             # build libraries, unit tests and python modules; run ctest and pytest
 pixi run build            # build only (libraries, unit tests, python modules)
 pixi run build-core       # libraries and unit tests, no python modules
-pixi run build-python     # libraries and python modules, no unit tests (no Qt needed)
+pixi run build-python     # libraries and python modules, no unit tests
 pixi run test-core        # build, then ctest
 pixi run test-python      # build, then pytest
 pixi run create-package   # Conan package nicorelib/<version> in the local Conan cache
@@ -95,8 +94,7 @@ conan build . --profile:all profiles/linux_gcc_11_release --build=missing \
 ctest --test-dir ../build-NICoreLib/Release --output-on-failure
 ```
 
-* `with_tests` (default `False`) builds the unit tests (GoogleTest from Conan; Qt6::Test for those not
-  yet migrated, needs `QTPATH`),
+* `with_tests` (default `False`) builds the unit tests (GoogleTest from Conan),
 * `with_python` (default `False`) builds the python modules; to choose the Python, add
   `-c tools.cmake.cmaketoolchain:extra_variables="{'Python3_EXECUTABLE': '/path/to/python', 'Python_EXECUTABLE': '/path/to/python'}"`,
 * on Linux, the shared libraries copied into `lib/` get `$ORIGIN` runpaths with
@@ -221,7 +219,7 @@ binaries without building.
 ## Unit tests
 
 The unit tests come from imagingsuite and used Qt6::Test. All 24 test programs that the build includes now use
-GoogleTest (migrated one program at a time). Test folders that the build does not include are still Qt Test
+GoogleTest (migrated one program at a time), and the build no longer sets up Qt. Test folders that the build does not include are still Qt Test
 sources: `kipl/UnitTests/{tKIPLStrings, tMorphology, tSegmentationTest, tkiplFFT, tkipliotest, tkiplmorpgeo,
 tkiplmorphalgorithms, tkiplmorphologytest}` (no CMakeLists.txt), `algorithms/UnitTests/{tAdvancedFilters,
 tKiplAdvFilters}` (development code) and `modules/UnitTests/tModuleConfig` (needs ReconFramework from
@@ -266,13 +264,12 @@ Check each converted program twice against the Qt Test version: the whole progra
 
 * `build-core.yml`: libraries and unit tests on Windows, Ubuntu and macOS (`pixi run build-core`,
   `pixi run run-ctest`), then `pixi run create-package` and `pixi run create-package-static`, which
-  also build and run `test_package`. Failed Qt tests are rerun with a Qt log, and the logs are archived
-  (GoogleTest programs print their failures directly in the ctest output).
+  also build and run `test_package`. GoogleTest prints failures in the ctest output; on failure the
+  ctest logs (`Testing/`) are archived.
 * `build-python-bindings.yml`: python modules for Python 3.11, 3.12 and 3.13 on all three
   platforms (`pixi run build-python`, `pixi run pytest`); the modules are archived as artifacts.
 
-Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan home; `build-core.yml`
-also caches Qt (`install-qt-action` with `cache: true`), so runs do not depend on the Qt download mirrors.
+Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan home.
 
 ## Notes
 
