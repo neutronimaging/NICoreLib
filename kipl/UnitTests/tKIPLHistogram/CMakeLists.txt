@@ -1,33 +1,3 @@
-
-
-set(TARGET_NAME "tHistogram")
-project(${TARGET_NAME} LANGUAGES CXX)
-
-enable_testing()
-
-find_package(QT NAMES Qt6 COMPONENTS Test REQUIRED)
-find_package(Qt6 COMPONENTS Test REQUIRED)
-
-set(CMAKE_AUTOUIC ON)
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-
-
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-include_directories(
-    ../../kipl/include
-)
-
-set(SRC_FILES 
-    tst_histogram.cpp)
-
-add_executable(${TARGET_NAME} ${SRC_FILES})
-
-target_link_libraries(${TARGET_NAME}
-    PRIVATE
-        Qt6::Test
-        kipl
-    )
-
-add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
+# GoogleTest version of the former Qt Test program (nicore_add_gtest: testsupport/CMakeLists.txt)
+nicore_add_gtest(tHistogram tst_histogram.cpp LIBRARIES kipl)
+target_include_directories(tHistogram PRIVATE ../../kipl/include)

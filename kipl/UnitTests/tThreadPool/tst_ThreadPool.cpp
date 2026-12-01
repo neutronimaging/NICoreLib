@@ -1,78 +1,48 @@
 //<LICENSE>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+// QBENCHMARK blocks are NICORE_TIMED blocks: run once, wall time printed (nicore_test.h). The Qt Test version also
+// set a TestData path that no test used; it is left out.
+#include <nicore_test.h>
 
-#include <QtTest>
-
-#include <vector>
+#include <cmath>
+#include <numeric>
+#include <sstream>
 #include <string>
 #include <thread>
-#include <cmath>
+#include <vector>
 
 #include <utilities/threadpool.h>
 
 #include "dummyprocessor.h"
 
-class TestThreadPool : public QObject
-{
-    Q_OBJECT
-
-public:
-    TestThreadPool();
-    ~TestThreadPool();
-
-private slots:
-    void test_Constructor();
-    void test_FillTaskList();
-    void test_Processor();
-    void test_ProcessorSingle();
-    void test_Transform();
-
-
-private:
-    std::string dataPath;
-    size_t Ndata;
-};
-
-TestThreadPool::TestThreadPool()
-{
-    dataPath = QT_TESTCASE_BUILDDIR;
-    dataPath = dataPath + "/../../../../../TestData/";
-    // kipl::strings::filenames::CheckPathSlashes(dataPath,true);
-
-    Ndata = 100000;
-
+namespace {
+const size_t Ndata = 100000;
 }
 
-TestThreadPool::~TestThreadPool()
-{
-
-}
-
-void TestThreadPool::test_Constructor()
+TEST(TestThreadPool, test_Constructor)
 {
     kipl::utilities::ThreadPool pool(std::thread::hardware_concurrency());
-    QCOMPARE(pool.pool_size(),       std::thread::hardware_concurrency());
-    QCOMPARE(pool.queue_size(),      0UL);
-    QCOMPARE(pool.tasks_processed(), 0UL);
-    QCOMPARE(pool.tasks_submitted(), 0UL);
+    NICORE_COMPARE(pool.pool_size(),       std::thread::hardware_concurrency());
+    NICORE_COMPARE(pool.queue_size(),      0UL);
+    NICORE_COMPARE(pool.tasks_processed(), 0UL);
+    NICORE_COMPARE(pool.tasks_submitted(), 0UL);
 
     kipl::utilities::ThreadPool pool2(3UL);
-    QCOMPARE(pool2.pool_size(),       3UL);
-    QCOMPARE(pool2.queue_size(),      0UL);
-    QCOMPARE(pool2.tasks_processed(), 0UL);
-    QCOMPARE(pool2.tasks_submitted(), 0UL);
+    NICORE_COMPARE(pool2.pool_size(),       3UL);
+    NICORE_COMPARE(pool2.queue_size(),      0UL);
+    NICORE_COMPARE(pool2.tasks_processed(), 0UL);
+    NICORE_COMPARE(pool2.tasks_submitted(), 0UL);
 }
 
-void TestThreadPool::test_FillTaskList()
+TEST(TestThreadPool, test_FillTaskList)
 {
     kipl::utilities::ThreadPool pool(std::thread::hardware_concurrency());
-
-    // logger.set_loglevel(kipl::logging::Logger::LogVerbose);
 
     std::ostringstream msg;
     size_t N=200;
 
     std::vector<float> sums(N,0.0f);
-    for (size_t i = 0; i < N; ++i) 
+    for (size_t i = 0; i < N; ++i)
     {
         pool.enqueue([i,&sums] {
             float sum=0.0f;
@@ -85,11 +55,11 @@ void TestThreadPool::test_FillTaskList()
     }
 
     pool.barrier(); // Wait until all tasks have been processed
-    QCOMPARE(pool.tasks_processed(),N);
-    QCOMPARE(pool.tasks_submitted(),N);
+    NICORE_COMPARE(pool.tasks_processed(),N);
+    NICORE_COMPARE(pool.tasks_submitted(),N);
 }
 
-void TestThreadPool::test_Processor()
+TEST(TestThreadPool, test_Processor)
 {
     size_t N=std::thread::hardware_concurrency();
     DummyProcessor processor(N);
@@ -98,17 +68,18 @@ void TestThreadPool::test_Processor()
     std::vector<float> result;
     std::iota(data.begin(),data.end(),0);
 
-    QBENCHMARK{
+    NICORE_TIMED("DummyProcessor, hardware_concurrency threads")
+    {
         result = processor.process(data);
     }
 
-    QCOMPARE(data.size(),result.size());
+    NICORE_COMPARE(data.size(),result.size());
 
     for (size_t i=0; i<data.size(); ++i)
-        QCOMPARE(result[i],std::floor(sqrt(data[i])*1000.0f));
+        NICORE_COMPARE(result[i],std::floor(sqrt(data[i])*1000.0f));
 }
 
-void TestThreadPool::test_ProcessorSingle()
+TEST(TestThreadPool, test_ProcessorSingle)
 {
     size_t N=std::thread::hardware_concurrency();
     DummyProcessor processor(1);
@@ -117,25 +88,26 @@ void TestThreadPool::test_ProcessorSingle()
     std::vector<float> result;
     std::iota(data.begin(),data.end(),0);
 
-    QBENCHMARK{
+    NICORE_TIMED("DummyProcessor, 1 thread")
+    {
         result = processor.process(data);
     }
-    
-    QCOMPARE(data.size(),result.size());
+
+    NICORE_COMPARE(data.size(),result.size());
 
     for (size_t i=0; i<data.size(); ++i)
-        QCOMPARE(result[i],std::floor(sqrt(data[i])*1000.0f));
+        NICORE_COMPARE(result[i],std::floor(sqrt(data[i])*1000.0f));
 }
 
-void TestThreadPool::test_Transform()
+TEST(TestThreadPool, test_Transform)
 {
     size_t N=std::thread::hardware_concurrency();
     kipl::utilities::ThreadPool pool(N);
 
     std::vector<float> data(Ndata*N);
 
-
-    QBENCHMARK {
+    NICORE_TIMED("ThreadPool::transform, block 8192")
+    {
         std::iota(data.begin(),data.end(),0);
 
         pool.transform(data.data(),data.size(),[](float &val){
@@ -145,18 +117,6 @@ void TestThreadPool::test_Transform()
 
     for (size_t i=0; i<data.size(); ++i) {
         std::string errorMsg = "Error in data[" + std::to_string(i) + "]=" + std::to_string(data[i]) + " != " + std::to_string(std::floor(sqrt(static_cast<float>(i)) * 1000.0f));
-        QVERIFY2(data[i] == std::floor(sqrt(static_cast<float>(i)) * 1000.0f), errorMsg.c_str());
+        ASSERT_TRUE(data[i] == std::floor(sqrt(static_cast<float>(i)) * 1000.0f)) << errorMsg.c_str();
     }
-}   
-
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TestThreadPool)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TestThreadPool)
-#endif
-
-#include "tst_ThreadPool.moc"
+}

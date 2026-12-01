@@ -8,9 +8,9 @@ Handles the mechanical part only and prints the result (or rewrites the file wit
     QTEST_*_MAIN block and the .moc include are removed (they must be empty / trivial; checked below);
   * QCOMPARE -> NICORE_COMPARE, QVERIFY -> ASSERT_TRUE, QVERIFY2(c, m) -> ASSERT_TRUE(c) << m,
     QVERIFY_THROWS_EXCEPTION(T, s) / QVERIFY_EXCEPTION_THROWN(s, T) -> ASSERT_THROW(s, T), QSKIP(m) -> GTEST_SKIP() << m,
-    QFAIL(m) -> FAIL() << m;
+    QFAIL(m) -> FAIL() << m, QBENCHMARK { ... } -> NICORE_TIMED("<test>") { ... } (runs once, prints its wall time);
   * Qt includes -> <nicore_test.h>.
-It stops with an error when the file uses something that needs a decision (data-driven tests, QBENCHMARK, fixtures
+It stops with an error when the file uses something that needs a decision (data-driven tests, fixtures
 with state or initTestCase/init, private helpers, QString/QDir/..., non-empty constructor). Whatever it prints must
 still be reviewed, built and compared with the Qt Test results.
 """
@@ -18,7 +18,7 @@ import re
 import sys
 from pathlib import Path
 
-MANUAL = [r"\bQBENCHMARK", r"_data\s*\(", r"\bQFETCH\b", r"\binitTestCase\b", r"\bcleanupTestCase\b",
+MANUAL = [r"_data\s*\(", r"\bQFETCH\b", r"\binitTestCase\b", r"\bcleanupTestCase\b",
           r"\bvoid\s+init\s*\(", r"\bvoid\s+cleanup\s*\(", r"\bQString\b", r"\bQDir\b", r"\bQFile\b",
           r"\bQStringList\b", r"\bQExpect", r"\bQTEST_ASSERT", r"\bQTRY_", r"\bQWARN\b", r"\bqWarning\b"]
 
@@ -113,6 +113,7 @@ def convert(src):
     out = "// GoogleTest version of the former Qt Test program (same test names and checks).\n"
     out += "#include <nicore_test.h>\n\n" + out_head.strip() + "\n"
     for name, body in tests:
+        body = re.sub(r"\bQBENCHMARK\b", f'NICORE_TIMED("{name}")', body)
         out += f"\nTEST({cls}, {name})\n{{{body.rstrip()}\n}}\n"
     out = replace_macro(out, "QCOMPARE", lambda a: f"NICORE_COMPARE({a[0]}, {a[1]})")
     out = replace_macro(out, "QVERIFY2", lambda a: f"ASSERT_TRUE({a[0]}) << {a[1]}")
