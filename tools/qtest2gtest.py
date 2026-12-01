@@ -6,7 +6,8 @@
 Handles the mechanical part only and prints the result (or rewrites the file with --write):
   * test slots `void Class::name()` -> `TEST(Class, name)`; the QTEST_*_MAIN block and the .moc include are removed;
   * a test class with members, helpers or a non-empty constructor becomes a fixture (`TEST_F`): members and helpers
-    become protected, the out-of-class definitions stay; init()/cleanup() become SetUp()/TearDown(); a TestData path
+    become protected, the out-of-class definitions stay; init()/cleanup() become SetUp()/TearDown(), empty
+    initTestCase()/cleanupTestCase() are dropped; a TestData path
     built from QT_TESTCASE_BUILDDIR becomes nicore::test::dataPath();
   * qDebug() << a << b; -> std::cout << a << " " << b << std::endl;
   * QCOMPARE -> NICORE_COMPARE, QVERIFY -> ASSERT_TRUE, QVERIFY2(c, m) -> ASSERT_TRUE(c) << m,
@@ -14,14 +15,14 @@ Handles the mechanical part only and prints the result (or rewrites the file wit
     QFAIL(m) -> FAIL() << m, QBENCHMARK { ... } -> NICORE_TIMED("<test>") { ... } (runs once, prints its wall time);
   * Qt includes -> <nicore_test.h>.
 It stops with an error when the file uses something that needs a decision (data-driven tests,
-initTestCase/cleanupTestCase, QString/QDir/QFile, qWarning, ...) or when Qt is left after the conversion. Whatever it prints must
+non-empty initTestCase/cleanupTestCase, QString/QDir/QFile, qWarning, ...) or when Qt is left after the conversion. Whatever it prints must
 still be reviewed, built and compared with the Qt Test results.
 """
 import re
 import sys
 from pathlib import Path
 
-MANUAL = [r"_data\s*\(", r"\bQFETCH\b", r"\binitTestCase\b", r"\bcleanupTestCase\b",
+MANUAL = [r"_data\s*\(", r"\bQFETCH\b",
           r"\bQString\b", r"\bQDir\b", r"\bQFile\b",
           r"\bQStringList\b", r"\bQExpect", r"\bQTEST_ASSERT", r"\bQTRY_", r"\bQWARN\b", r"\bqWarning\b"]
 
@@ -134,14 +135,14 @@ def convert(src):
 
     # Class declaration: slot declarations are collected and dropped; everything else stays (fixture members)
     slots, kept, section = [], [], "normal"
-    for line in decl.splitlines()[1:]:
+    for line in decl.splitlines()[2:-1]:   # without "class X : public QObject", "{" and "};"
         s = line.strip()
         if re.match(r"(public|private|protected)\s*(Q_SLOTS|slots)\s*:", s):
             section = "slots"
         elif re.match(r"(public|private|protected)\s*:", s):
             section = "normal"
             kept.append("protected:")
-        elif s in ("Q_OBJECT", "{", "};") or not s:
+        elif s == "Q_OBJECT" or not s:
             continue
         elif section == "slots" and re.match(r"void\s+\w+\s*\(\s*\)\s*;", s):
             slots.append(re.match(r"void\s+(\w+)", s).group(1))
@@ -175,6 +176,11 @@ def convert(src):
             pieces.append(("special", text) if empty_special else text)
         pos = end
     pieces.append(rest[pos:])
+    for hook in ("initTestCase", "cleanupTestCase"):   # once-per-program hooks: only empty ones are handled
+        if hook in tests:
+            if re.sub(r"//[^\n]*", "", tests.pop(hook)).strip():
+                raise SystemExit(f"needs manual conversion: non-empty {hook}() (SetUpTestSuite/TearDownTestSuite)")
+            slots.remove(hook)
     missing = [s for s in slots if s not in tests]
     if missing:
         raise SystemExit(f"needs manual conversion: no definition for {', '.join(missing)}")
@@ -203,6 +209,13 @@ def convert(src):
     out = re.sub(r"(\w+)\s*=\s*QT_TESTCASE_BUILDDIR\s*;\s*(?:#ifdef __APPLE__.*?#endif|\1\s*=\s*\1\s*\+\s*\"[./]*TestData/\"\s*;)",
                  r"\1 = nicore::test::dataPath();", out, flags=re.S)
     out = convert_qdebug(out)
+    out = re.sub(r"\bqAbs\s*\(", "std::abs(", out)   # Qt's qAbs/qMin/qMax -> std::abs/min/max
+    out = re.sub(r"\bqMin\s*\(", "std::min(", out)
+    out = re.sub(r"\bqMax\s*\(", "std::max(", out)
+    if re.search(r"std::(min|max)\(", out) and "<algorithm>" not in out:
+        out = out.replace("#include <nicore_test.h>\n", "#include <nicore_test.h>\n\n#include <algorithm>\n", 1)
+    if "std::abs(" in out and "<cmath>" not in out:
+        out = out.replace("#include <nicore_test.h>\n", "#include <nicore_test.h>\n\n#include <cmath>\n", 1)
     out = replace_macro(out, "QCOMPARE", lambda a: f"NICORE_COMPARE({a[0]}, {a[1]})")
     out = replace_macro(out, "QVERIFY2", lambda a: f"ASSERT_TRUE({a[0]}) << {a[1]}")
     out = replace_macro(out, "QVERIFY_THROWS_EXCEPTION", lambda a: f"ASSERT_THROW({', '.join(a[1:])}, {a[0]})")
@@ -214,6 +227,9 @@ def convert(src):
         out = out.replace("#include <nicore_test.h>\n", "#include <nicore_test.h>\n\n#include <iostream>\n", 1)
     code_only = re.sub(r"/\*.*?\*/", "", re.sub(r"//[^\n]*", "", out), flags=re.S)   # Qt names in comments are fine
     left = sorted(set(re.findall(r"\bQ[A-Z_]{2,}\w*|\bQ[A-Z]\w+|\bqDebug\b|\bQT_\w+", code_only)))
+    # Qt's lowercase functions (qFuzzyCompare, qRound, ...) unless the file defines a function of that name itself
+    defined = set(re.findall(r"\b(?:bool|int|double|float|void|auto|size_t)\s+(q[A-Z]\w*)\s*\(", code_only))
+    left += sorted(set(re.findall(r"\b(q[A-Z]\w*)\s*\(", code_only)) - defined)
     if left:
         raise SystemExit(f"needs manual conversion, Qt left after conversion: {', '.join(left)}")
     out = re.sub(r"\n{3,}", "\n\n", out)

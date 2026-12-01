@@ -220,14 +220,16 @@ binaries without building.
 
 ## Unit tests
 
-The unit tests come from imagingsuite and used Qt6::Test. They are being moved to GoogleTest one test
-program at a time; migrated so far: `tLogging` (pilot), `tFillHole`, `tNoiseImage`, `tSTLVectorOperations`,
-`tLinFit`, `tImageOperators`, `tKIPLTimers`, `tedgefunction`, `tIndex2Coord`, `tAlgorithms`, `tDirAnalysis`,
-`tKIPLMathFunctions`, `tKIPLHistogram`, `tkiplfilters`, `tThreadPool`, `tKIPLbaseTImage`, `tSubImage`, `tKIPL_IO`,
-`tImagingQAAlgorithms`, `tReaderConfig`, `tSpotCleaners`. `tools/qtest2gtest.py <tst_file.cpp> [--write]` does the
+The unit tests come from imagingsuite and used Qt6::Test. All 24 test programs that the build includes now use
+GoogleTest (migrated one program at a time). Test folders that the build does not include are still Qt Test
+sources: `kipl/UnitTests/{tKIPLStrings, tMorphology, tSegmentationTest, tkiplFFT, tkipliotest, tkiplmorpgeo,
+tkiplmorphalgorithms, tkiplmorphologytest}` (no CMakeLists.txt), `algorithms/UnitTests/{tAdvancedFilters,
+tKiplAdvFilters}` (development code) and `modules/UnitTests/tModuleConfig` (needs ReconFramework from
+imagingsuite). `tools/qtest2gtest.py <tst_file.cpp> [--write]` does the
 mechanical first pass, including fixtures (a test class with members, helpers or a constructor becomes a
 `TEST_F` fixture whose constructor runs before every test), the TestData path and `qDebug()`, and stops with a
-message where a decision is needed (data-driven tests, `initTestCase`/`cleanupTestCase`, `QString`/`QDir`, ...).
+message where a decision is needed (data-driven tests, non-empty `initTestCase`/`cleanupTestCase`, `QString`/`QDir`,
+...).
 Check each converted program twice against the Qt Test version: the whole program (`-o file.xml,junitxml` against
 `--gtest_output=xml:file.xml`) and every test alone (Qt Test: `<program> <function>`; GoogleTest:
 `--gtest_filter=<Suite.test>`), because ctest runs every `TEST()` in its own process. Rules for a migration:

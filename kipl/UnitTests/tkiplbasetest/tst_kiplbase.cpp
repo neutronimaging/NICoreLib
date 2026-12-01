@@ -1,13 +1,13 @@
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
+
+#include <iostream>
+
 //<LICENSE>
 #include <sstream>
 #include <string>
 #include <numeric>
 #include <limits>
-
-#include <QString>
-#include <QtTest>
-#include <QDebug>
-
 #include <base/thistogram.h>
 #include <base/timage.h>
 #include <base/imageinfo.h>
@@ -22,85 +22,38 @@
 #include <io/io_tiff.h>
 #include <io/io_serializecontainers.h>
 
-class Tkiplbase : public QObject
+// Fixture: Qt Test built one object for all test functions; GoogleTest builds the fixture (and runs its
+// constructor) for every test.
+class Tkiplbase : public ::testing::Test
 {
-    Q_OBJECT
-
-public:
+protected:
     Tkiplbase();
-
-private Q_SLOTS:
-    void initTestCase();
-    void cleanupTestCase();
-
     /// Test memory alignment
-    void testMemoryAlignment();
-
     /// Tests for ImageInformation
-    void testImageInfoCtor();
-    void testImageInfoResolutions();
-
     /// Tests for histograms
-    void testHighEntropyHistogram();
-
     /// Tests for BivariateHistogram
-    void testBivariateHistogramInitialize();
-
-    void testBivariateHistogram();
-
-    void testHistogram();
-
     /// Tests cropping
-    void testSubImage();
-
     /// Tests rotations
-    void testRotateImage();
-
     /// Tests margin setter
-    void testMarginSetter();
-
     /// Tests vertical and horizontal profiles
-    void testProfiles();
-
     /// Test image casting
-    void testImageCaster();
-
-    void testTranspose();
     /// Test OS specifying enums
-    void testOSenums();
-
-    void testRotationDirection();
-
-private:
+protected:
     std::string data_path;
 };
 
 Tkiplbase::Tkiplbase()
 {
-    data_path = QT_TESTCASE_BUILDDIR;
-
-    #ifdef __APPLE__
-        data_path = data_path + "/../../../../../../TestData/";
-    #elif defined(__linux__)
-        data_path = data_path + "/../../../../../../TestData/";
-    #else
-        data_path = data_path + "/../../../../../TestData/";
-    #endif
+    data_path = nicore::test::dataPath();
     kipl::strings::filenames::CheckPathSlashes(data_path,true);
 }
 
-void Tkiplbase::initTestCase()
-{
-}
+// Test conversion of rotation direction to and from string, all combinations using QTest
 
-void Tkiplbase::cleanupTestCase()
-{
-}
-
-void Tkiplbase::testMemoryAlignment()
+TEST_F(Tkiplbase, testMemoryAlignment)
 {
     const size_t alignment = 4UL;
-    QCOMPARE(__STDCPP_DEFAULT_NEW_ALIGNMENT__ % alignment, 0UL);
+    NICORE_COMPARE(__STDCPP_DEFAULT_NEW_ALIGNMENT__ % alignment, 0UL);
 
     std::vector<size_t> sizes={4,8,32,64,1024};
     for (const auto size : sizes)
@@ -109,7 +62,7 @@ void Tkiplbase::testMemoryAlignment()
         {
             auto p = new char[size-i];
             auto pp = reinterpret_cast<size_t>(p);
-            QCOMPARE(pp % alignment, 0UL);
+            NICORE_COMPARE(pp % alignment, 0UL);
             delete [] p;
         }
     }
@@ -120,7 +73,7 @@ void Tkiplbase::testMemoryAlignment()
         {
             auto p = new short[size-i];
             auto pp = reinterpret_cast<size_t>(p);
-            QCOMPARE(pp % alignment, 0UL);
+            NICORE_COMPARE(pp % alignment, 0UL);
             delete [] p;
         }
     }
@@ -131,7 +84,7 @@ void Tkiplbase::testMemoryAlignment()
         {
             auto p = new float[size-i];
             auto pp = reinterpret_cast<size_t>(p);
-            QCOMPARE(pp % alignment, 0UL);
+            NICORE_COMPARE(pp % alignment, 0UL);
             delete [] p;
         }
     }
@@ -142,7 +95,7 @@ void Tkiplbase::testMemoryAlignment()
         {
             auto p = new double[size-i];
             auto pp = reinterpret_cast<size_t>(p);
-            QCOMPARE(pp % alignment, 0UL);
+            NICORE_COMPARE(pp % alignment, 0UL);
             delete [] p;
         }
     }
@@ -153,7 +106,7 @@ void Tkiplbase::testMemoryAlignment()
         {
             auto p = new int[size-i];
             auto pp = reinterpret_cast<size_t>(p);
-            QCOMPARE(pp % alignment, 0UL);
+            NICORE_COMPARE(pp % alignment, 0UL);
             delete [] p;
         }
     }
@@ -164,26 +117,26 @@ void Tkiplbase::testMemoryAlignment()
         {
             auto p = new size_t[size-i];
             auto pp = reinterpret_cast<size_t>(p);
-            QCOMPARE(pp % alignment, 0UL);
+            NICORE_COMPARE(pp % alignment, 0UL);
             delete [] p;
         }
     }
 }
 
-void Tkiplbase::testImageInfoCtor()
+TEST_F(Tkiplbase, testImageInfoCtor)
 {
     kipl::base::ImageInfo infoA;
 
-    QVERIFY(infoA.sSoftware=="KIPL image processing library");        ///< TIFF tag 305
-    QVERIFY(infoA.sArtist=="Anders Kaestner");	         ///< TIFF tag 315
-    QVERIFY(infoA.sCopyright=="Anders Kaestner");       ///< TIFF tag 33432
-    QVERIFY(infoA.sDescription=="");     ///< TIFF tag 270
-    QVERIFY(infoA.nBitsPerSample==16);   ///< Number of bits per sample as read from the image file
-    QVERIFY(infoA.nSamplesPerPixel==1); ///< Number of samples per pixel in the image file. Mainly applies to color images
-    QVERIFY(infoA.nSampleFormat==0);
+    ASSERT_TRUE(infoA.sSoftware=="KIPL image processing library");        ///< TIFF tag 305
+    ASSERT_TRUE(infoA.sArtist=="Anders Kaestner");	         ///< TIFF tag 315
+    ASSERT_TRUE(infoA.sCopyright=="Anders Kaestner");       ///< TIFF tag 33432
+    ASSERT_TRUE(infoA.sDescription=="");     ///< TIFF tag 270
+    ASSERT_TRUE(infoA.nBitsPerSample==16);   ///< Number of bits per sample as read from the image file
+    ASSERT_TRUE(infoA.nSamplesPerPixel==1); ///< Number of samples per pixel in the image file. Mainly applies to color images
+    ASSERT_TRUE(infoA.nSampleFormat==0);
 
-    QVERIFY(infoA.GetMetricX()==1.0f);
-    QVERIFY(infoA.GetMetricY()==1.0f);
+    ASSERT_TRUE(infoA.GetMetricX()==1.0f);
+    ASSERT_TRUE(infoA.GetMetricY()==1.0f);
 
     infoA.sArtist="Pelle";
     infoA.sCopyright="Somebody";
@@ -196,74 +149,49 @@ void Tkiplbase::testImageInfoCtor()
 
     kipl::base::ImageInfo infoB(infoA);
 
-    QVERIFY(infoA.sSoftware         == infoB.sSoftware);        ///< TIFF tag 305
-    QVERIFY(infoA.sArtist           == infoB.sArtist);	         ///< TIFF tag 315
-    QVERIFY(infoA.sCopyright        == infoB.sCopyright);       ///< TIFF tag 33432
-    QVERIFY(infoA.sDescription      == infoB.sDescription);     ///< TIFF tag 270
-    QVERIFY(infoA.nBitsPerSample    == infoB.nBitsPerSample);   ///< Number of bits per sample as read from the image file
-    QVERIFY(infoA.nSamplesPerPixel  == infoB.nSamplesPerPixel); ///< Number of samples per pixel in the image file. Mainly applies to color images
-    QVERIFY(infoA.nSampleFormat     == infoB.nSampleFormat);
+    ASSERT_TRUE(infoA.sSoftware         == infoB.sSoftware);        ///< TIFF tag 305
+    ASSERT_TRUE(infoA.sArtist           == infoB.sArtist);	         ///< TIFF tag 315
+    ASSERT_TRUE(infoA.sCopyright        == infoB.sCopyright);       ///< TIFF tag 33432
+    ASSERT_TRUE(infoA.sDescription      == infoB.sDescription);     ///< TIFF tag 270
+    ASSERT_TRUE(infoA.nBitsPerSample    == infoB.nBitsPerSample);   ///< Number of bits per sample as read from the image file
+    ASSERT_TRUE(infoA.nSamplesPerPixel  == infoB.nSamplesPerPixel); ///< Number of samples per pixel in the image file. Mainly applies to color images
+    ASSERT_TRUE(infoA.nSampleFormat     == infoB.nSampleFormat);
 
-    QVERIFY(infoA.GetMetricX()==infoB.GetMetricX());
-    QVERIFY(infoA.GetMetricY()==infoB.GetMetricY());
+    ASSERT_TRUE(infoA.GetMetricX()==infoB.GetMetricX());
+    ASSERT_TRUE(infoA.GetMetricY()==infoB.GetMetricY());
 
     kipl::base::ImageInfo infoC;
     infoC=infoA;
 
-    QVERIFY(infoA.sSoftware         == infoC.sSoftware);        ///< TIFF tag 305
-    QVERIFY(infoA.sArtist           == infoC.sArtist);	         ///< TIFF tag 315
-    QVERIFY(infoA.sCopyright        == infoC.sCopyright);       ///< TIFF tag 33432
-    QVERIFY(infoA.sDescription      == infoC.sDescription);     ///< TIFF tag 270
-    QVERIFY(infoA.nBitsPerSample    == infoC.nBitsPerSample);   ///< Number of bits per sample as read from the image file
-    QVERIFY(infoA.nSamplesPerPixel  == infoC.nSamplesPerPixel); ///< Number of samples per pixel in the image file. Mainly applies to color images
-    QVERIFY(infoA.nSampleFormat     == infoC.nSampleFormat);
+    ASSERT_TRUE(infoA.sSoftware         == infoC.sSoftware);        ///< TIFF tag 305
+    ASSERT_TRUE(infoA.sArtist           == infoC.sArtist);	         ///< TIFF tag 315
+    ASSERT_TRUE(infoA.sCopyright        == infoC.sCopyright);       ///< TIFF tag 33432
+    ASSERT_TRUE(infoA.sDescription      == infoC.sDescription);     ///< TIFF tag 270
+    ASSERT_TRUE(infoA.nBitsPerSample    == infoC.nBitsPerSample);   ///< Number of bits per sample as read from the image file
+    ASSERT_TRUE(infoA.nSamplesPerPixel  == infoC.nSamplesPerPixel); ///< Number of samples per pixel in the image file. Mainly applies to color images
+    ASSERT_TRUE(infoA.nSampleFormat     == infoC.nSampleFormat);
 
-    QVERIFY(infoA.GetMetricX()==infoC.GetMetricX());
-    QVERIFY(infoA.GetMetricY()==infoC.GetMetricY());
+    ASSERT_TRUE(infoA.GetMetricX()==infoC.GetMetricX());
+    ASSERT_TRUE(infoA.GetMetricY()==infoC.GetMetricY());
 }
 
-
-
-void Tkiplbase::testImageInfoResolutions()
+TEST_F(Tkiplbase, testImageInfoResolutions)
 {
     kipl::base::ImageInfo infoA;
 
     infoA.SetMetricX(10.0f);
-    QVERIFY(infoA.GetDPCMX() == 1.0f);
-    QVERIFY(infoA.GetDPIX()  == 25.4f/10.0f);
+    ASSERT_TRUE(infoA.GetDPCMX() == 1.0f);
+    ASSERT_TRUE(infoA.GetDPIX()  == 25.4f/10.0f);
 
     infoA.SetMetricY(20.0f);
-    QVERIFY(infoA.GetDPCMY() == 10.0f/20.0f);
-    QVERIFY(infoA.GetDPIY()  == 25.4f/20.0f);
+    ASSERT_TRUE(infoA.GetDPCMY() == 10.0f/20.0f);
+    ASSERT_TRUE(infoA.GetDPIY()  == 25.4f/20.0f);
 
     infoA.SetDPCMX(10.0f);
-    QVERIFY(infoA.GetMetricX()  == 1.0f);
-
+    ASSERT_TRUE(infoA.GetMetricX()  == 1.0f);
 }
 
-void Tkiplbase::testHistogram()
-{
-    kipl::logging::Logger::SetLogLevel(kipl::logging::Logger::LogMessage);
-
-    kipl::base::TImage<float,3> img({2101,1234,123});
-
-    for (size_t i=0; i<img.Size(); ++i)
-        img[i]=static_cast<float>(i);
-
-    std::vector<float> axis;
-    std::vector<size_t> hist;
-    QBENCHMARK {
-        kipl::base::Histogram(img.GetDataPtr(),img.Size(),1024UL,hist,axis,0.0f,0.0f,false);
-    }
-    
-    size_t cnt = 0UL;
-
-    cnt = std::accumulate(hist.begin(),hist.end(),static_cast<size_t>(0)); 
-    
-    QCOMPARE(cnt,img.Size());
-}
-
-void Tkiplbase::testHighEntropyHistogram()
+TEST_F(Tkiplbase, testHighEntropyHistogram)
 {
     kipl::base::TImage<float,2> img;
     std::string fname = data_path + "2D/tiff/spots/balls.tif";
@@ -278,43 +206,42 @@ void Tkiplbase::testHighEntropyHistogram()
     kipl::base::highEntropyHistogram(img.GetDataPtr(),img.Size(),1024UL,hist,axis,0.0f,0.0f,false);
     kipl::io::serializeContainer(axis.begin(),axis.end(),"axis2.txt");
     kipl::io::serializeContainer(hist.begin(),hist.end(),"hist2.txt");
-
 }
 
-void Tkiplbase::testBivariateHistogramInitialize()
+TEST_F(Tkiplbase, testBivariateHistogramInitialize)
 {
     kipl::base::BivariateHistogram bihi;
 
     bihi.Initialize(0.0f,1.0f,10,2.0f,3.0f,20);
 
     auto lim=bihi.GetLimits(0);
-    QCOMPARE(lim.first,0.0f);
-    QCOMPARE(lim.second,1.0f);
+    NICORE_COMPARE(lim.first, 0.0f);
+    NICORE_COMPARE(lim.second, 1.0f);
 
     lim=bihi.GetLimits(1);
-    QCOMPARE(lim.first,2.0f);
-    QCOMPARE(lim.second,3.0f);
+    NICORE_COMPARE(lim.first, 2.0f);
+    NICORE_COMPARE(lim.second, 3.0f);
 
     auto dims=bihi.Dims();
-    QCOMPARE(dims[0],size_t(10));
-    QCOMPARE(dims[1],size_t(20));
+    NICORE_COMPARE(dims[0], size_t(10));
+    NICORE_COMPARE(dims[1], size_t(20));
 
     bihi.Initialize(1.0f,0.0f,10,3.0f,2.0f,20);
 
     lim=bihi.GetLimits(0);
-    QCOMPARE(lim.first,0.0f);
-    QCOMPARE(lim.second,1.0f);
+    NICORE_COMPARE(lim.first, 0.0f);
+    NICORE_COMPARE(lim.second, 1.0f);
 
     lim=bihi.GetLimits(1);
-    QCOMPARE(lim.first,2.0f);
-    QCOMPARE(lim.second,3.0f);
+    NICORE_COMPARE(lim.first, 2.0f);
+    NICORE_COMPARE(lim.second, 3.0f);
 
     auto dims2=bihi.Dims();
-    QCOMPARE(dims2[0],size_t(10));
-    QCOMPARE(dims2[1],size_t(20));
+    NICORE_COMPARE(dims2[0], size_t(10));
+    NICORE_COMPARE(dims2[1], size_t(20));
 }
 
-void Tkiplbase::testBivariateHistogram()
+TEST_F(Tkiplbase, testBivariateHistogram)
 {
         kipl::base::BivariateHistogram bihi;
         bihi.Initialize(0.0f,10.0f,10,0.0f,20.0f,20);
@@ -328,26 +255,47 @@ void Tkiplbase::testBivariateHistogram()
 
         kipl::base::BivariateHistogram::BinInfo info=bihi.GetBin(0.0f,0.0f);
 
-        QCOMPARE(img(0,0),info.count);
+        NICORE_COMPARE(img(0,0), info.count);
 
         info=bihi.GetBin(-1.0f,0.0f);
-        QCOMPARE(img(0,0),info.count);
+        NICORE_COMPARE(img(0,0), info.count);
 
         info=bihi.GetBin(1.0f,-1.0f);
-        QCOMPARE(img(1,0),info.count);
+        NICORE_COMPARE(img(1,0), info.count);
 
         info=bihi.GetBin(10.0f,0.0f);
-        QCOMPARE(img(9,0),info.count);
+        NICORE_COMPARE(img(9,0), info.count);
 
         info=bihi.GetBin(5.0f,10.0f);
-        QCOMPARE(img(5,10),info.count);
+        NICORE_COMPARE(img(5,10), info.count);
 
         info=bihi.GetBin(10.0f,20.0f);
-        QCOMPARE(img(9,19),info.count);
-
+        NICORE_COMPARE(img(9,19), info.count);
 }
 
-void Tkiplbase::testSubImage()
+TEST_F(Tkiplbase, testHistogram)
+{
+    kipl::logging::Logger::SetLogLevel(kipl::logging::Logger::LogMessage);
+
+    kipl::base::TImage<float,3> img({2101,1234,123});
+
+    for (size_t i=0; i<img.Size(); ++i)
+        img[i]=static_cast<float>(i);
+
+    std::vector<float> axis;
+    std::vector<size_t> hist;
+    NICORE_TIMED("testHistogram") {
+        kipl::base::Histogram(img.GetDataPtr(),img.Size(),1024UL,hist,axis,0.0f,0.0f,false);
+    }
+    
+    size_t cnt = 0UL;
+
+    cnt = std::accumulate(hist.begin(),hist.end(),static_cast<size_t>(0)); 
+    
+    NICORE_COMPARE(cnt, img.Size());
+}
+
+TEST_F(Tkiplbase, testSubImage)
 {
     std::ostringstream msg;
 
@@ -363,29 +311,28 @@ void Tkiplbase::testSubImage()
     {
         res=cropper.Get(img,crop,false);
 
-        QVERIFY2(res.Size(0)==crop[2]-crop[0],"Cropped size error x");
-        QVERIFY2(res.Size(1)==crop[3]-crop[1],"Cropped size error y");
-
+        ASSERT_TRUE(res.Size(0)==crop[2]-crop[0]) << "Cropped size error x";
+        ASSERT_TRUE(res.Size(1)==crop[3]-crop[1]) << "Cropped size error y";
 
         for (size_t j=0; j<res.Size(1); ++j) {
             for (size_t i=0; i<res.Size(0); ++i) {
                 val_img=img.GetLinePtr(crop[1]+j)[crop[0]+i];
                 val_res=res.GetLinePtr(j)[i];
                 msg.str(""); msg<<"Pos: "<<i<<", "<<j<<" orig="<<val_img<<", res="<<val_res;
-                QVERIFY2(val_img==val_res,msg.str().c_str());
+                ASSERT_TRUE(val_img==val_res) << msg.str().c_str();
             }
         }
 
         res=cropper.Get(img,crop,true);
 
-        QVERIFY2(res.Size(0)==crop[2]-crop[0]+1,"Cropped size error x");
-        QVERIFY2(res.Size(1)==crop[3]-crop[1]+1,"Cropped size error y");
+        ASSERT_TRUE(res.Size(0)==crop[2]-crop[0]+1) << "Cropped size error x";
+        ASSERT_TRUE(res.Size(1)==crop[3]-crop[1]+1) << "Cropped size error y";
         for (size_t j=0; j<res.Size(1); ++j) {
             for (size_t i=0; i<res.Size(0); ++i) {
                 val_img=img.GetLinePtr(crop[1]+j)[crop[0]+i];
                 val_res=res.GetLinePtr(j)[i];
                 msg.str(""); msg<<"Pos: "<<i<<", "<<j<<" orig="<<val_img<<", res="<<val_res;
-                QVERIFY2(val_img==val_res,msg.str().c_str());
+                ASSERT_TRUE(val_img==val_res) << msg.str().c_str();
             }
         }
     }
@@ -393,7 +340,7 @@ void Tkiplbase::testSubImage()
     // Test get pos and sizes
 }
 
-void Tkiplbase::testRotateImage()
+TEST_F(Tkiplbase, testRotateImage)
 {
     std::ostringstream msg;
 
@@ -419,13 +366,13 @@ void Tkiplbase::testRotateImage()
                      17, 13, 9,  5, 1,
                      18, 14, 10, 6, 2,
                      19, 15, 11, 7, 3};
-        QVERIFY2(res.Size(0)==img.Size(1),"Dim x error rot 90");
-        QVERIFY2(res.Size(1)==img.Size(0),"Dim y error rot 90");
+        ASSERT_TRUE(res.Size(0)==img.Size(1)) << "Dim x error rot 90";
+        ASSERT_TRUE(res.Size(1)==img.Size(0)) << "Dim y error rot 90";
 
         for (size_t i=0; i<res.Size(); ++i) {
             msg.str("");
             msg<<"i="<<i;
-            QVERIFY2(res[i]==rot90ref[i], msg.str().c_str());
+            ASSERT_TRUE(res[i]==rot90ref[i]) << msg.str().c_str();
         }
     }
 
@@ -444,13 +391,13 @@ void Tkiplbase::testRotateImage()
                                7,  6,  5,  4,
                                3,  2,  1,  0};
 
-        QVERIFY2(res.Size(0)==img.Size(0),"Dim x error rot 180");
-        QVERIFY2(res.Size(1)==img.Size(1),"Dim y error rot 180");
+        ASSERT_TRUE(res.Size(0)==img.Size(0)) << "Dim x error rot 180";
+        ASSERT_TRUE(res.Size(1)==img.Size(1)) << "Dim y error rot 180";
 
         for (size_t i=0; i<res.Size(); ++i) {
             msg.str("");
             msg<<"i="<<i;
-            QVERIFY2(res[i]==rot180ref[i], msg.str().c_str());
+            ASSERT_TRUE(res[i]==rot180ref[i]) << msg.str().c_str();
         }
     }
 
@@ -462,13 +409,13 @@ void Tkiplbase::testRotateImage()
                                1,  5,  9, 13, 17,
                                0,  4,  8, 12, 16};
 
-        QVERIFY2(res.Size(0)==img.Size(1),"Dim x error rot 270");
-        QVERIFY2(res.Size(1)==img.Size(0),"Dim y error rot 270");
+        ASSERT_TRUE(res.Size(0)==img.Size(1)) << "Dim x error rot 270";
+        ASSERT_TRUE(res.Size(1)==img.Size(0)) << "Dim y error rot 270";
 
         for (size_t i=0; i<res.Size(); ++i) {
             msg.str("");
             msg<<"i="<<i;
-            QVERIFY2(res[i]==rot270ref[i], msg.str().c_str());
+            ASSERT_TRUE(res[i]==rot270ref[i]) << msg.str().c_str();
         }
     }
 
@@ -481,13 +428,13 @@ void Tkiplbase::testRotateImage()
                               8,  9, 10, 11,
                               4,  5,  6,  7,
                               0,  1,  2,  3};
-        QVERIFY2(res.Size(0)==img.Size(0),"Dim x error vert mirror");
-        QVERIFY2(res.Size(1)==img.Size(1),"Dim y error vert mirror");
+        ASSERT_TRUE(res.Size(0)==img.Size(0)) << "Dim x error vert mirror";
+        ASSERT_TRUE(res.Size(1)==img.Size(1)) << "Dim y error vert mirror";
 
         for (size_t i=0; i<res.Size(); ++i) {
             msg.str("");
             msg<<"i="<<i;
-            QVERIFY2(res[i]==vertref[i], msg.str().c_str());
+            ASSERT_TRUE(res[i]==vertref[i]) << msg.str().c_str();
         }
     }
 
@@ -501,18 +448,18 @@ void Tkiplbase::testRotateImage()
                         15, 14, 13, 12,
                         19, 18, 17, 16};
 
-        QVERIFY2(res.Size(0)==img.Size(0),"Dim x error hor mirror");
-        QVERIFY2(res.Size(1)==img.Size(1),"Dim y error hor mirror");
+        ASSERT_TRUE(res.Size(0)==img.Size(0)) << "Dim x error hor mirror";
+        ASSERT_TRUE(res.Size(1)==img.Size(1)) << "Dim y error hor mirror";
 
         for (size_t i=0; i<res.Size(); ++i) {
             msg.str("");
             msg<<"i="<<i;
-            QVERIFY2(res[i]==horref[i], msg.str().c_str());
+            ASSERT_TRUE(res[i]==horref[i]) << msg.str().c_str();
         }
     }
 }
 
-void Tkiplbase::testMarginSetter()
+TEST_F(Tkiplbase, testMarginSetter)
 {
     // 1D
     std::vector<size_t> dims1={10};
@@ -526,11 +473,11 @@ void Tkiplbase::testMarginSetter()
     kipl::base::setMarginValue(img1D,w,val);
     size_t i=0;
     for (i=0; i<w; i++)
-        QVERIFY(img1D[i]==val);
+        ASSERT_TRUE(img1D[i]==val);
     for ( ; i<dims1[0]-w-1; ++i)
-        QVERIFY(img1D[i]==img1D_orig[i]);
+        ASSERT_TRUE(img1D[i]==img1D_orig[i]);
     for ( ; i<dims1[0]; ++i)
-        QVERIFY(img1D[i]==val);
+        ASSERT_TRUE(img1D[i]==val);
 
     // 2D
     std::vector<size_t> dims2={10,15};
@@ -543,22 +490,22 @@ void Tkiplbase::testMarginSetter()
     kipl::base::setMarginValue(img2D,w,val);
 
     for (i=0; i<w*dims2[0]; i++)
-        QVERIFY(img2D[i]==val);
+        ASSERT_TRUE(img2D[i]==val);
 
     for (i=1; i<(w+1)*dims2[0]; i++) {
-   //     qDebug() << i <<" "<< img2D[img2D.Size()-i];
-        QVERIFY(img2D[img2D.Size()-i]==val);
+   //     std::cout << i << " " << " " << " " << img2D[img2D.Size()-i] << std::endl;
+        ASSERT_TRUE(img2D[img2D.Size()-i]==val);
     }
     size_t j=0;
     for (j=w; j<dims2[1]-w-1; ++j) {
         float *pLine=img2D.GetLinePtr(j);
         float *pOrig=img2D_orig.GetLinePtr(j);
         for (i=0; i<w; i++)
-            QVERIFY(pLine[i]==val);
+            ASSERT_TRUE(pLine[i]==val);
         for ( ; i<dims2[0]-w-1; ++i)
-            QVERIFY(pLine[i]==pOrig[i]);
+            ASSERT_TRUE(pLine[i]==pOrig[i]);
         for ( ; i<dims2[0]; ++i)
-            QVERIFY(pLine[i]==val);
+            ASSERT_TRUE(pLine[i]==val);
     }
 
     // 3D
@@ -572,37 +519,37 @@ void Tkiplbase::testMarginSetter()
     kipl::base::setMarginValue(img3D,w,val);
 
     for (i=0; i<w*dims3[0]*dims3[1]; i++)
-        QVERIFY(img3D[i]==val);
+        ASSERT_TRUE(img3D[i]==val);
 
     for (i=1; i<(w+1)*dims3[0]*dims3[1]; i++) {
-     //   qDebug() << i <<" "<< img3D[img3D.Size()-i];
-        QCOMPARE(img3D[img3D.Size()-i],val);
+     //   std::cout << i << " " << " " << " " << img3D[img3D.Size()-i] << std::endl;
+        NICORE_COMPARE(img3D[img3D.Size()-i], val);
     }
     size_t k=0;
     for (k=w; k<dims3[2]-w-1; ++k) {
 
         for (i=0; i<w*dims3[0]; i++)
-            QVERIFY(img3D[dims3[0]*dims3[1]*k+i]==val);
+            ASSERT_TRUE(img3D[dims3[0]*dims3[1]*k+i]==val);
 
         for (i=1; i<(w+1)*dims3[0]; i++) {
-        //    qDebug() << i <<" "<< img3D[img3D.Size()-i];
-            QVERIFY(img3D[dims3[0]*dims3[1]*(k+1)-i]==val);
+        //    std::cout << i << " " << " " << " " << img3D[img3D.Size()-i] << std::endl;
+            ASSERT_TRUE(img3D[dims3[0]*dims3[1]*(k+1)-i]==val);
         }
 
         for (j=w; j<dims3[1]-w-1; ++j) {
             float *pLine=img3D.GetLinePtr(j,k);
             float *pOrig=img3D_orig.GetLinePtr(j,k);
             for (i=0; i<w; i++)
-                QCOMPARE(pLine[i],val);
+                NICORE_COMPARE(pLine[i], val);
             for ( ; i<dims3[0]-w-1; ++i)
-                QCOMPARE(pLine[i],pOrig[i]);
+                NICORE_COMPARE(pLine[i], pOrig[i]);
             for ( ; i<dims3[0]; ++i)
-                QCOMPARE(pLine[i],val);
+                NICORE_COMPARE(pLine[i], val);
         }
     }
 }
 
-void Tkiplbase::testProfiles()
+TEST_F(Tkiplbase, testProfiles)
 {
     std::vector<size_t> dims={4,3};
     kipl::base::TImage<float,2> img(dims);
@@ -617,13 +564,11 @@ void Tkiplbase::testProfiles()
     delete [] hp;
 }
 
-void Tkiplbase::testImageCaster()
+TEST_F(Tkiplbase, testImageCaster)
 {
     std::vector<size_t> dims={50,60,1};
 
     kipl::base::TImage<float,2> imgref2d(dims);
-
-
 
     float scale=1.0f/static_cast<float>(imgref2d.Size());
     for (size_t i=0; i<imgref2d.Size(); ++i)
@@ -631,14 +576,13 @@ void Tkiplbase::testImageCaster()
 
     kipl::base::TImage<unsigned short,2> casted1=kipl::base::ImageCaster<unsigned short,float,2>::cast(imgref2d);
 
-    QCOMPARE(casted1.Size(0),imgref2d.Size(0));
-    QCOMPARE(casted1.Size(1),imgref2d.Size(1));
+    NICORE_COMPARE(casted1.Size(0), imgref2d.Size(0));
+    NICORE_COMPARE(casted1.Size(1), imgref2d.Size(1));
 
     for (size_t i=0; i<casted1.Size(); ++i) {
-        QCOMPARE(casted1[i],static_cast<unsigned short>(i));
-        QCOMPARE(casted1[i],static_cast<unsigned short>(imgref2d[i]));
+        NICORE_COMPARE(casted1[i], static_cast<unsigned short>(i));
+        NICORE_COMPARE(casted1[i], static_cast<unsigned short>(imgref2d[i]));
     }
-
 
     for (size_t i=0; i<imgref2d.Size(); ++i)
         imgref2d[i]=static_cast<float>(i)*scale;
@@ -650,12 +594,11 @@ void Tkiplbase::testImageCaster()
     for (size_t i=0; i<casted1.Size(); ++i) {
         float val=(min(max(imgref2d[i],clampmin),clampmax)-clampmin)*transformScale;
 
-        QCOMPARE(casted2[i],static_cast<unsigned short>(val));
+        NICORE_COMPARE(casted2[i], static_cast<unsigned short>(val));
     }
-
 }
 
-void Tkiplbase::testTranspose()
+TEST_F(Tkiplbase, testTranspose)
 {
     kipl::base::Transpose<float> tr;
 
@@ -666,7 +609,7 @@ void Tkiplbase::testTranspose()
         size_t nx=(1<<p)-1;
         size_t ny=(1<<(p+1))+1;
 
-        qDebug() << p << nx << ny;
+        std::cout << p << " " << nx << " " << ny << std::endl;
         std::vector<size_t> dims={nx,ny};
 
         kipl::base::TImage<float,2> img(dims);
@@ -681,15 +624,15 @@ void Tkiplbase::testTranspose()
         }
         catch (kipl::base::KiplException &e)
         {
-            QFAIL(e.what());
+            FAIL() << e.what();
         }
 
-        QCOMPARE(img2.Size(0),img.Size(1));
-        QCOMPARE(img2.Size(1),img.Size(0));
+        NICORE_COMPARE(img2.Size(0), img.Size(1));
+        NICORE_COMPARE(img2.Size(1), img.Size(0));
 
         for (size_t y=0; y<img.Size(1); ++y)
             for (size_t x=0; x<img.Size(0); ++x)
-                QCOMPARE(img2(y,x),img(x,y));
+                NICORE_COMPARE(img2(y,x), img(x,y));
 
         dims={ny,nx};
 
@@ -705,15 +648,15 @@ void Tkiplbase::testTranspose()
         }
         catch (kipl::base::KiplException &e)
         {
-            QFAIL(e.what());
+            FAIL() << e.what();
         }
 
-        QCOMPARE(img2.Size(0),img.Size(1));
-        QCOMPARE(img2.Size(1),img.Size(0));
+        NICORE_COMPARE(img2.Size(0), img.Size(1));
+        NICORE_COMPARE(img2.Size(1), img.Size(0));
 
         for (size_t y=0; y<img.Size(1); ++y)
             for (size_t x=0; x<img.Size(0); ++x)
-                QCOMPARE(img2(y,x),img(x,y));
+                NICORE_COMPARE(img2(y,x), img(x,y));
     }
 
     // Test transpose of image smaller than the buffer size
@@ -733,72 +676,57 @@ void Tkiplbase::testTranspose()
     }
     catch (kipl::base::KiplException &e)
     {
-        QFAIL(e.what());
+        FAIL() << e.what();
     }
 
-    QCOMPARE(img2.Size(0),img.Size(1));
-    QCOMPARE(img2.Size(1),img.Size(0));
+    NICORE_COMPARE(img2.Size(0), img.Size(1));
+    NICORE_COMPARE(img2.Size(1), img.Size(0));
 
     for (size_t y=0; y<img.Size(1); ++y)
         for (size_t x=0; x<img.Size(0); ++x)
-            QCOMPARE(img2(y,x),img(x,y));
+            NICORE_COMPARE(img2(y,x), img(x,y));
 }
 
-
-void Tkiplbase::testOSenums()
+TEST_F(Tkiplbase, testOSenums)
 {
-    QCOMPARE(enum2string(kipl::base::OSLinux),std::string("OSLinux"));
-    QCOMPARE(enum2string(kipl::base::OSWindows),std::string("OSWindows"));
-    QCOMPARE(enum2string(kipl::base::OSMacOS),std::string("OSMacOS"));
-    QCOMPARE(enum2string(kipl::base::OSUnknown),std::string("OSUnknown"));
+    NICORE_COMPARE(enum2string(kipl::base::OSLinux), std::string("OSLinux"));
+    NICORE_COMPARE(enum2string(kipl::base::OSWindows), std::string("OSWindows"));
+    NICORE_COMPARE(enum2string(kipl::base::OSMacOS), std::string("OSMacOS"));
+    NICORE_COMPARE(enum2string(kipl::base::OSUnknown), std::string("OSUnknown"));
 
     kipl::base::eOperatingSystem oe;
     string2enum("OSLinux",oe);
-    QCOMPARE(oe,kipl::base::OSLinux);
+    NICORE_COMPARE(oe, kipl::base::OSLinux);
     string2enum("OSWindows",oe);
-    QCOMPARE(oe,kipl::base::OSWindows);
+    NICORE_COMPARE(oe, kipl::base::OSWindows);
     string2enum("OSMacOS",oe);
-    QCOMPARE(oe,kipl::base::OSMacOS);
+    NICORE_COMPARE(oe, kipl::base::OSMacOS);
     string2enum("OSUnknown",oe);
-    QCOMPARE(oe,kipl::base::OSUnknown);
+    NICORE_COMPARE(oe, kipl::base::OSUnknown);
 
-    QVERIFY_THROWS_EXCEPTION(kipl::base::KiplException,string2enum("OSMacos",oe));
+    ASSERT_THROW(string2enum("OSMacos",oe), kipl::base::KiplException);
 }
-// Test conversion of rotation direction to and from string, all combinations using QTest
-void Tkiplbase::testRotationDirection()
+
+TEST_F(Tkiplbase, testRotationDirection)
 {
-    QCOMPARE(enum2string(kipl::base::RotationDirCW),std::string("RotationDirCW"));
-    QCOMPARE(enum2string(kipl::base::RotationDirCCW),std::string("RotationDirCCW"));
+    NICORE_COMPARE(enum2string(kipl::base::RotationDirCW), std::string("RotationDirCW"));
+    NICORE_COMPARE(enum2string(kipl::base::RotationDirCCW), std::string("RotationDirCCW"));
 
     kipl::base::eRotationDirection oe;
     string2enum("cw",oe);
-    QCOMPARE(oe,kipl::base::RotationDirCW);
+    NICORE_COMPARE(oe, kipl::base::RotationDirCW);
     string2enum("ccw",oe);
-    QCOMPARE(oe,kipl::base::RotationDirCCW);
+    NICORE_COMPARE(oe, kipl::base::RotationDirCCW);
 
     string2enum("CW",oe);
-    QCOMPARE(oe,kipl::base::RotationDirCW);
+    NICORE_COMPARE(oe, kipl::base::RotationDirCW);
     string2enum("CCW",oe);
-    QCOMPARE(oe,kipl::base::RotationDirCCW);
+    NICORE_COMPARE(oe, kipl::base::RotationDirCCW);
 
     string2enum("RotationDirCW",oe);
-    QCOMPARE(oe,kipl::base::RotationDirCW);
+    NICORE_COMPARE(oe, kipl::base::RotationDirCW);
     string2enum("RotationDirCCW",oe);
-    QCOMPARE(oe,kipl::base::RotationDirCCW);
+    NICORE_COMPARE(oe, kipl::base::RotationDirCCW);
 
-    QVERIFY_THROWS_EXCEPTION(kipl::base::KiplException,string2enum("RotationDirectionclockwise",oe));
-    
+    ASSERT_THROW(string2enum("RotationDirectionclockwise",oe), kipl::base::KiplException);
 }
-
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(Tkiplbase)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(Tkiplbase)
-#endif
-
-
-#include "tst_kiplbase.moc"
