@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.30)
 # only the fallback for source copies without git: keep it at the latest release tag.
 project(NICoreLib VERSION 4.5.1 LANGUAGES CXX)
 
-option(BUILD_TESTS "Build the Qt6::Test based unit tests" ON)
+option(BUILD_TESTS "Build the unit tests (GoogleTest, and Qt6::Test for those not migrated yet)" ON)
 option(BUILD_PYTHON "Build the pybind11 python modules" ON)
 option(BUILD_SHARED_LIBS "Build the libraries as shared libraries (Conan option shared)" ON)
 
@@ -195,8 +195,9 @@ endfunction()
 # Core libraries
 add_subdirectory(kipl/kipl)
 
-# Core library tests (use Qt6::Test)
+# Unit tests: GoogleTest (testsupport/, migrated programs) and Qt6::Test (the others, until migrated)
 if(BUILD_TESTS)
+  add_subdirectory(testsupport)
   add_test_subdirectory(kipl/UnitTests/tAlgorithms)
   add_test_subdirectory(kipl/UnitTests/tDirAnalysis)
   add_test_subdirectory(kipl/UnitTests/tLogging)

@@ -26,7 +26,7 @@ class NICoreLibRecipe(ConanFile):
     options = {
         "shared": [True, False],        # shared libraries (default); static for self-contained consumers
         "fPIC": [True, False],
-        "with_tests": [True, False],    # Qt6::Test unit tests (needs QTPATH)
+        "with_tests": [True, False],    # unit tests: GoogleTest, and Qt6::Test until migrated (needs QTPATH)
         "with_python": [True, False],   # pybind11 python modules
     }
     default_options = {
@@ -125,6 +125,9 @@ class NICoreLibRecipe(ConanFile):
     def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
         self.tool_requires("ninja/[1.13.1]")
         self.tool_requires("cmake/[4.1.2]")
+        if self.options.with_tests:
+            # GoogleTest unit tests (testsupport/); not passed on to consumers of the package
+            self.test_requires("gtest/1.17.0")
 
     def layout(self):
         cmake_layout(
