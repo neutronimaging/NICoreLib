@@ -262,7 +262,8 @@ Check each converted program twice against the Qt Test version: the whole progra
 * `build-python-bindings.yml`: python modules for Python 3.11, 3.12 and 3.13 on all three
   platforms (`pixi run build-python`, `pixi run pytest`); the modules are archived as artifacts.
 
-Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan home.
+Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan home; `build-core.yml`
+also caches Qt (`install-qt-action` with `cache: true`), so runs do not depend on the Qt download mirrors.
 
 ## Notes
 
