@@ -221,7 +221,8 @@ binaries without building.
 ## Unit tests
 
 The unit tests come from imagingsuite and used Qt6::Test. They are being moved to GoogleTest one test
-program at a time; migrated so far: `tLogging` (pilot). Rules for a migration:
+program at a time; migrated so far: `tLogging` (pilot), `tFillHole`, `tNoiseImage`, `tSTLVectorOperations`,
+`tLinFit`, `tImageOperators`, `tKIPLTimers`, `tedgefunction`, `tIndex2Coord`. Rules for a migration:
 
 * keep the test names (`Class::function` becomes `Class.function`), so that the Qt Test and GoogleTest
   results can be compared case by case (`-o file.xml,junitxml` against `--gtest_output=xml:file.xml`);
@@ -236,7 +237,14 @@ program at a time; migrated so far: `tLogging` (pilot). Rules for a migration:
 * test data: `nicore::test::dataPath()` (the `TestData` folder next to this repository) instead of
   `../../../../../../TestData` relative paths;
 * `nicore_add_gtest(<target> <sources> LIBRARIES <libs>)` (`testsupport/CMakeLists.txt`) builds the
-  program and registers every `TEST()` as its own ctest case.
+  program and registers every `TEST()` as its own ctest case;
+* a QTest slot that never ran (private helper) stays an uncalled function, not a `DISABLED_` test:
+  ctest counts discovered disabled tests as failed;
+* `qDebug()` output becomes `std::cout`.
+
+`TimerTests.test_BasicTiming` (tKIPLTimers) compares process CPU time with wall time and fails on a busy
+machine, because idle OpenBLAS worker threads spin and add CPU time; the Qt Test version fails the
+same way. `OPENBLAS_NUM_THREADS=1` avoids it.
 
 ## Continuous integration
 

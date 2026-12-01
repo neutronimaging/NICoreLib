@@ -1,33 +1,20 @@
-#include <QString>
-#include <QtTest>
-#include <QDebug>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
 
 #include <math/linfit.h>
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 
-static inline bool qFuzzyCompare(double p1, double p2, double e)
+namespace {
+// Relative comparison of the Qt Test version (was a qFuzzyCompare overload with qAbs/qMin)
+bool fuzzyCompare(double p1, double p2, double e)
 {
-    return (qAbs(p1 - p2) <= e * qMin(qAbs(p1), qAbs(p2)));
+    return (std::fabs(p1 - p2) <= e * std::min(std::fabs(p1), std::fabs(p2)));
+}
 }
 
-class TLinFitTest : public QObject
-{
-    Q_OBJECT
-
-public:
-    TLinFitTest();
-
-private Q_SLOTS:
-    void testFit();
-    void testQuantileFit();
-    void testCalls();
-};
-
-TLinFitTest::TLinFitTest()
-{
-}
-
-void TLinFitTest::testFit()
+TEST(TLinFitTest, testFit)
 {
     float x[5]={0.1f, 1.0f, 0.5f, 0.3f, 10.0f};
     float y[5];
@@ -42,14 +29,12 @@ void TLinFitTest::testFit()
 
     kipl::math::LinearLSFit(x,y,5,&m,&k, &R2);
 
-    QVERIFY(qFuzzyCompare(m,cm, 1e-7));
-    QVERIFY(qFuzzyCompare(k,ck,1e-7));
-    QVERIFY(qFuzzyCompare(R2,1.0,1e-7));
-
-
+    ASSERT_TRUE(fuzzyCompare(m,cm, 1e-7));
+    ASSERT_TRUE(fuzzyCompare(k,ck,1e-7));
+    ASSERT_TRUE(fuzzyCompare(R2,1.0,1e-7));
 }
 
-void TLinFitTest::testQuantileFit()
+TEST(TLinFitTest, testQuantileFit)
 {
     const int N=100;
     double x[N];
@@ -65,13 +50,13 @@ void TLinFitTest::testQuantileFit()
     double m,k,R2;
     kipl::math::LinearLSFit(x,y,N,&m,&k, &R2,0.9);
 
-    qDebug() <<"m="<<m<<", k="<<k<<", R2="<<R2;
-    QVERIFY(qFuzzyCompare(m,cm, 1e-7));
-    QVERIFY(qFuzzyCompare(k,ck,1e-7));
-    QVERIFY(qFuzzyCompare(R2,1.0,1e-7));
+    std::cout << "m=" << m << ", k=" << k << ", R2=" << R2 << "\n";
+    ASSERT_TRUE(fuzzyCompare(m,cm, 1e-7));
+    ASSERT_TRUE(fuzzyCompare(k,ck,1e-7));
+    ASSERT_TRUE(fuzzyCompare(R2,1.0,1e-7));
 }
 
-void TLinFitTest::testCalls()
+TEST(TLinFitTest, testCalls)
 {
     float x[5]={0.1f, 1.0f, 0.5f, 0.3f, 10.0f};
     float y[5];
@@ -86,30 +71,16 @@ void TLinFitTest::testCalls()
         y[i]=x[i]*ck+cm;
 
     kipl::math::LinearLSFit(x,y,5,&m,&k, &R2);
-    QVERIFY(qFuzzyCompare(m,cm, 1e-7));
-    QVERIFY(qFuzzyCompare(k,ck,1e-7));
-    QVERIFY(qFuzzyCompare(R2,1.0,1e-7));
+    ASSERT_TRUE(fuzzyCompare(m,cm, 1e-7));
+    ASSERT_TRUE(fuzzyCompare(k,ck,1e-7));
+    ASSERT_TRUE(fuzzyCompare(R2,1.0,1e-7));
 
     kipl::math::LinearLSFit(x,y,5,q);
 
-    QVERIFY(qFuzzyCompare(m,q[0], 1e-7));
-    QVERIFY(qFuzzyCompare(k,q[1],1e-7));
-    QVERIFY(qFuzzyCompare(R2,q[2],1e-7));
+    ASSERT_TRUE(fuzzyCompare(m,q[0], 1e-7));
+    ASSERT_TRUE(fuzzyCompare(k,q[1],1e-7));
+    ASSERT_TRUE(fuzzyCompare(R2,q[2],1e-7));
 
     kipl::math::LinearLSFit(x,y,5,&m,&k,&R2,0.6);
     std::cout<<"m="<<m<<", k="<<k<<", R2"<<R2<<std::endl;
-
-
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TLinFitTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TLinFitTest)
-#endif
-
-
-#include "tst_tlinfittest.moc"

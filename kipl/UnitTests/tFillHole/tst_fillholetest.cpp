@@ -1,35 +1,8 @@
-#include <QString>
-#include <QtTest>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
 
-class FillHoleTest : public QObject
+// Placeholder in the Qt Test version as well (QVERIFY2(true, ...)); kept so that the test list stays the same.
+TEST(FillHoleTest, testCase1)
 {
-    Q_OBJECT
-
-public:
-    FillHoleTest();
-
-private Q_SLOTS:
-    void testCase1();
-};
-
-FillHoleTest::FillHoleTest()
-{
+    ASSERT_TRUE(true) << "Failure";
 }
-
-void FillHoleTest::testCase1()
-{
-    QVERIFY2(true, "Failure");
-}
-
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(FillHoleTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(FillHoleTest)
-#endif
-
-
-#include "tst_fillholetest.moc"

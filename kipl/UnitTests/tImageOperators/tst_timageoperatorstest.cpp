@@ -1,61 +1,56 @@
-#include <QString>
-#include <QtTest>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
 
+#include <cmath>
 #include <base/timage.h>
 #include <base/imageoperators.h>
 
-class TImageOperatorsTest : public QObject
+// Fixture: the Qt Test object built the image once for all tests; here it is built per test (the tests only read it).
+class TImageOperatorsTest : public ::testing::Test
 {
-    Q_OBJECT
+protected:
+    TImageOperatorsTest()
+    {
+        makeTestImage();
+    }
 
-public:
-    TImageOperatorsTest();
+    void makeTestImage()
+    {
+        std::vector<size_t> dims={4,4};
 
-private Q_SLOTS:
-    void testMin();
-    void testMax();
-    void testSum();
-    void testMean();
-    void testCountNaN();
-    void testCountInf();
-
-private:
-    void makeTestImage();
+        img.resize(dims);
+        for (size_t i=0; i<img.Size(); ++i)
+            img[i]=i+1;
+    }
 
     kipl::base::TImage<float,2> img;
-
 };
 
-TImageOperatorsTest::TImageOperatorsTest()
-{
-    makeTestImage();
-}
-
-void TImageOperatorsTest::testMin()
+TEST_F(TImageOperatorsTest, testMin)
 {
     kipl::base::TImage<float,2> img2=img;
     img2.Clone();
 
     float val=kipl::base::min(img2);
-    QCOMPARE(val,1.0f);
+    NICORE_COMPARE(val,1.0f);
 
     for (size_t i=0; i<img.Size(); ++i)
-        QCOMPARE(img2[i],img[i]);
+        NICORE_COMPARE(img2[i],img[i]);
 }
 
-void TImageOperatorsTest::testMax()
+TEST_F(TImageOperatorsTest, testMax)
 {
     kipl::base::TImage<float,2> img2=img;
     img2.Clone();
 
     float val=kipl::base::max(img2);
-    QCOMPARE(val,static_cast<float>(img.Size(0)*img.Size(1)));
+    NICORE_COMPARE(val,static_cast<float>(img.Size(0)*img.Size(1)));
 
     for (size_t i=0; i<img.Size(); ++i)
-        QCOMPARE(img2[i],img[i]);
+        NICORE_COMPARE(img2[i],img[i]);
 }
 
-void TImageOperatorsTest::testSum()
+TEST_F(TImageOperatorsTest, testSum)
 {
     kipl::base::TImage<float,2> img2=img;
     img2.Clone();
@@ -63,13 +58,13 @@ void TImageOperatorsTest::testSum()
     float val=kipl::base::sum(img2);
     float N=img2[img2.Size()-1];
 
-    QCOMPARE(val,(N*(N+1.0f))*0.5f);
+    NICORE_COMPARE(val,(N*(N+1.0f))*0.5f);
 
     for (size_t i=0; i<img.Size(); ++i)
-        QCOMPARE(img2[i],img[i]);
+        NICORE_COMPARE(img2[i],img[i]);
 }
 
-void TImageOperatorsTest::testMean()
+TEST_F(TImageOperatorsTest, testMean)
 {
     kipl::base::TImage<float,2> img2=img;
     img2.Clone();
@@ -77,13 +72,13 @@ void TImageOperatorsTest::testMean()
     float val=kipl::base::mean(img2);
     float N=img2[img2.Size()-1];
 
-    QCOMPARE(val,(N*(N+1.0f))*0.5f/N);
+    NICORE_COMPARE(val,(N*(N+1.0f))*0.5f/N);
 
     for (size_t i=0; i<img.Size(); ++i)
-        QCOMPARE(img2[i],img[i]);
+        NICORE_COMPARE(img2[i],img[i]);
 }
 
-void TImageOperatorsTest::testCountNaN()
+TEST_F(TImageOperatorsTest, testCountNaN)
 {
     kipl::base::TImage<float,2> img2=img;
     img2.Clone();
@@ -92,11 +87,11 @@ void TImageOperatorsTest::testCountNaN()
     img2[5]=NAN;
     img2[img2.Size()-1]=-NAN;
 
-    QCOMPARE(kipl::base::count_NaN(img2),3UL);
-    QCOMPARE(kipl::base::count_NaN(img),0UL);
+    NICORE_COMPARE(kipl::base::count_NaN(img2),3UL);
+    NICORE_COMPARE(kipl::base::count_NaN(img),0UL);
 }
 
-void TImageOperatorsTest::testCountInf()
+TEST_F(TImageOperatorsTest, testCountInf)
 {
     kipl::base::TImage<float,2> img2=img;
     img2.Clone();
@@ -105,30 +100,6 @@ void TImageOperatorsTest::testCountInf()
     img2[5]=INFINITY;
     img2[img2.Size()-1]=-INFINITY;
 
-    QCOMPARE(kipl::base::count_Inf(img2),3UL);
-    QCOMPARE(kipl::base::count_Inf(img),0UL);
+    NICORE_COMPARE(kipl::base::count_Inf(img2),3UL);
+    NICORE_COMPARE(kipl::base::count_Inf(img),0UL);
 }
-
-void TImageOperatorsTest::makeTestImage()
-{
-    std::vector<size_t> dims={4,4};
-
-    img.resize(dims);
-    for (size_t i=0; i<img.Size(); ++i)
-        img[i]=i+1;
-
-}
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TImageOperatorsTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TImageOperatorsTest)
-#endif
-
-
-#include "tst_timageoperatorstest.moc"
-
-
