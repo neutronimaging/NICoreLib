@@ -222,7 +222,12 @@ binaries without building.
 
 The unit tests come from imagingsuite and used Qt6::Test. They are being moved to GoogleTest one test
 program at a time; migrated so far: `tLogging` (pilot), `tFillHole`, `tNoiseImage`, `tSTLVectorOperations`,
-`tLinFit`, `tImageOperators`, `tKIPLTimers`, `tedgefunction`, `tIndex2Coord`. Rules for a migration:
+`tLinFit`, `tImageOperators`, `tKIPLTimers`, `tedgefunction`, `tIndex2Coord`, `tAlgorithms`, `tDirAnalysis`,
+`tKIPLMathFunctions`. `tools/qtest2gtest.py <tst_file.cpp> [--write]` does the mechanical first pass and stops
+with a message where a decision is needed (data-driven tests, `QBENCHMARK`, fixtures, `QString`/`QDir`, ...).
+Check each converted program twice against the Qt Test version: the whole program (`-o file.xml,junitxml` against
+`--gtest_output=xml:file.xml`) and every test alone (Qt Test: `<program> <function>`; GoogleTest:
+`--gtest_filter=<Suite.test>`), because ctest runs every `TEST()` in its own process. Rules for a migration:
 
 * keep the test names (`Class::function` becomes `Class.function`), so that the Qt Test and GoogleTest
   results can be compared case by case (`-o file.xml,junitxml` against `--gtest_output=xml:file.xml`);
@@ -240,7 +245,7 @@ program at a time; migrated so far: `tLogging` (pilot), `tFillHole`, `tNoiseImag
   program and registers every `TEST()` as its own ctest case;
 * a QTest slot that never ran (private helper) stays an uncalled function, not a `DISABLED_` test:
   ctest counts discovered disabled tests as failed;
-* `qDebug()` output becomes `std::cout`;
+* `qDebug()` output becomes `std::cout`; `QDir`/`QFile` become `std::filesystem`/`std::ofstream`;
 * ctest runs every `TEST()` in its own process, so a test no longer profits from what ran before it in
   the same program. `TimerTests.test_BasicTiming` (tKIPLTimers) compares process CPU time with wall time;
   in a fresh process OpenBLAS's worker threads are still spinning after start-up and add CPU time (in the

@@ -1,32 +1,3 @@
-
-
-set(TARGET_NAME "tDirAnalysis")
-project(tDirAnalysis LANGUAGES CXX)
-
-find_package(QT NAMES Qt6 COMPONENTS Test REQUIRED)
-find_package(Qt6 COMPONENTS Test REQUIRED)
-
-set(CMAKE_AUTOUIC ON)
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-
-
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-include_directories(
-    ../../kipl/include
-    )
-
-set(SRC_FILES,
-    tst_tdiranalysistest.cpp)
-
-add_executable(${TARGET_NAME} tst_tdiranalysistest.cpp)
-
-target_link_libraries(${TARGET_NAME}
-    PUBLIC
-        Qt6::Test
-        kipl
-    )
-
-
-add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
+# GoogleTest version of the former Qt Test program (nicore_add_gtest: testsupport/CMakeLists.txt)
+nicore_add_gtest(tDirAnalysis tst_tdiranalysistest.cpp LIBRARIES kipl)
+target_include_directories(tDirAnalysis PRIVATE ../../kipl/include)
