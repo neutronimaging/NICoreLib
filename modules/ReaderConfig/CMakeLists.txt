@@ -36,7 +36,7 @@ set(SRC_FILES
     folders.cpp
 )
 
-add_library(${TARGET_NAME} SHARED
+add_library(${TARGET_NAME}   # SHARED or STATIC: BUILD_SHARED_LIBS (Conan option shared)
   ${SRC_FILES}
   ${INC_FILES}
 )

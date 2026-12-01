@@ -7,6 +7,16 @@ project(NICoreLib VERSION 4.5.1 LANGUAGES CXX)
 
 option(BUILD_TESTS "Build the unit tests (GoogleTest, and Qt6::Test for those not migrated yet)" ON)
 option(BUILD_PYTHON "Build the pybind11 python modules" ON)
+option(BUILD_SHARED_LIBS "Build the libraries as shared libraries (Conan option shared)" ON)
+
+# Windows, static libraries: the classes are declared __declspec(dllimport) unless the library's
+# <NAME>_LIBRARY macro is defined, which would leave unresolved __imp_ symbols between the static
+# libraries. Define all of them (dllexport, as for kipl-timage); conanfile.py passes the same
+# definitions to consumers of the static package.
+if(WIN32 AND NOT BUILD_SHARED_LIBS)
+  add_compile_definitions(KIPL_LIBRARY IMAGINGALGORITHMS_LIBRARY ADVANCEDFILTERS_LIBRARY
+                          IMAGINGQAALGORITHMS_LIBRARY MODULECONFIG_LIBRARY READERCONFIG_LIBRARY)
+endif()
 
 set(CMAKE_FIND_DEBUG_MODE OFF)
 # require C++20

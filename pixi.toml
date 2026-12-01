@@ -98,6 +98,8 @@ test = { depends-on = ["test-core", "test-python"] }
 # Conan cache, for other projects: requires("nicorelib/<version>"), find_package(NICoreLib),
 # target_link_libraries(... nicorelib::kipl nicorelib::ImagingAlgorithms ...)
 create-package = { cmd = "conan create . --profile:all {{ profile }} --build=missing", args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }
+# The same as static libraries with static dependencies (-o nicorelib/*:shared=False), as used by ibexrec
+create-package-static = { cmd = "conan create . --profile:all {{ profile }} --build=missing -o 'nicorelib/*:shared=False'", args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }
 clean = "rm -rf ../build-NICoreLib"
 
 # Linux: $ORIGIN runpaths on the shared libraries copied into lib/ (as in CI)

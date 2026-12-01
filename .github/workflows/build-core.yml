@@ -103,6 +103,12 @@ jobs:
       shell: bash
       run: pixi run create-package ${{ matrix.profile }}
 
+      # Static libraries with static dependencies (as consumed by ibexrec), also with test_package
+    - name: Create static Conan package
+      working-directory: NICoreLib
+      shell: bash
+      run: pixi run create-package-static ${{ matrix.profile }}
+
       # ctest captures no output from the Qt tests on Windows, so rerun each failed
       # test with a Qt text log in Testing/ (archived below) and print it here.
       # GoogleTest cases (Suite.test) have no executable of that name and are skipped with a warning.
