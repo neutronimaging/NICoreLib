@@ -1,33 +1,6 @@
-
-
-set(TARGET_NAME "tkipltimer")
-project(tkipltimer LANGUAGES CXX)
-
-enable_testing()
-
-find_package(QT NAMES Qt6 COMPONENTS Test REQUIRED)
-find_package(Qt6 COMPONENTS Test REQUIRED)
-
-set(CMAKE_AUTOUIC ON)
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-
-
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-include_directories(
-    ../../kipl/include
-)
-
-set(SRC_FILES,
-    tst_timertests.cpp)
-
-add_executable(${TARGET_NAME} tst_timertests.cpp)
-
-target_link_libraries(${TARGET_NAME}
-    PRIVATE
-        Qt6::Test
-        kipl
-    )
-
-add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
+# GoogleTest version of the former Qt Test program (nicore_add_gtest: testsupport/CMakeLists.txt)
+# OPENBLAS_NUM_THREADS=1: test_BasicTiming compares process CPU time with wall time. ctest runs each TEST() in its own
+# process, so OpenBLAS's worker threads, which spin for a while after start-up, add their CPU time to the measurement
+# (in the Qt Test program, test_case1 ran first and they were idle by then).
+nicore_add_gtest(tkipltimer tst_timertests.cpp LIBRARIES kipl ENVIRONMENT OPENBLAS_NUM_THREADS=1)
+target_include_directories(tkipltimer PRIVATE ../../kipl/include)

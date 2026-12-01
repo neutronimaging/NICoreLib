@@ -1,10 +1,10 @@
-#include <QtTest>
-#include <QDebug>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
 
-// add necessary includes here
 #include <iostream>
 #include <iomanip>
 #include <chrono>
+#include <cmath>
 #include <ctime>
 #include <thread>
 #include <typeinfo>
@@ -20,34 +20,7 @@ void f()
            d = d + d*n*m;
 }
 
-class TimerTests : public QObject
-{
-    Q_OBJECT
-
-public:
-    TimerTests();
-    ~TimerTests();
-
-private slots:
-    void test_case1();
-    void test_BasicTiming();
-
-private:
-    void test_ThreadedTiming();
-
-};
-
-TimerTests::TimerTests()
-{
-
-}
-
-TimerTests::~TimerTests()
-{
-
-}
-
-void TimerTests::test_case1()
+TEST(TimerTests, test_case1)
 {
     std::clock_t c_start = std::clock();
     auto t_start = std::chrono::high_resolution_clock::now();
@@ -65,7 +38,7 @@ void TimerTests::test_case1()
             << " ms\n";
 }
 
-void TimerTests::test_BasicTiming()
+TEST(TimerTests, test_BasicTiming)
 {
     kipl::profile::Timer timer;
     std::clock_t c_start = std::clock();
@@ -74,8 +47,8 @@ void TimerTests::test_BasicTiming()
     std::clock_t c_end = std::clock();
     double dt=timer.Toc();
 
-    qDebug() << 1000.0 * (c_end-c_start) / CLOCKS_PER_SEC << dt;
-    QVERIFY(std::fabs(1000.0 * (c_end-c_start) / CLOCKS_PER_SEC - dt)/dt <0.05);
+    std::cout << 1000.0 * (c_end-c_start) / CLOCKS_PER_SEC << " " << dt << "\n";
+    ASSERT_TRUE(std::fabs(1000.0 * (c_end-c_start) / CLOCKS_PER_SEC - dt)/dt <0.05);
     std::cout << std::fixed << std::setprecision(2) << "CPU time used: "
               << 1000.0 * (c_end-c_start) / CLOCKS_PER_SEC << " ms\n"
               << "Wall clock time passed: "
@@ -83,7 +56,10 @@ void TimerTests::test_BasicTiming()
             << " ms\n";
 }
 
-void TimerTests::test_ThreadedTiming()
+// A private helper in the Qt Test version, so it never ran; kept as an uncalled function (not a TEST: a gtest
+// DISABLED_ test is registered by gtest_discover_tests and ctest counts it as failed). ASSERT_* works in any
+// void function, so the checks stop at the first failure, as QVERIFY did.
+[[maybe_unused]] static void test_ThreadedTiming()
 {
     kipl::profile::Timer timer;
 
@@ -101,34 +77,11 @@ void TimerTests::test_ThreadedTiming()
 #else
     double rtime = std::fabs(1000.0 * (c_end-c_start) / CLOCKS_PER_SEC/t-2);
 #endif
-    QVERIFY(rtime <0.05);
-    QVERIFY((timer.elapsedTime()-t)/t<0.1);
+    ASSERT_TRUE(rtime <0.05);
+    ASSERT_TRUE((timer.elapsedTime()-t)/t<0.1);
 
-    QVERIFY(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::nanoSeconds)*1e-6/t)<0.01);
-    QVERIFY(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::microSeconds)*1e-3/t)<0.01);
-    QVERIFY(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::milliSeconds)/t)<0.01);
-    QVERIFY(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::seconds)*1e3/t)<0.01);
-
-//    std::cout<<timer.elapsedTime()<<"ms\n";
-//    std::cout<<timer.elapsedTime(kipl::profile::Timer::nanoSeconds)<<"ns\n";
-//    std::cout<<timer.elapsedTime(kipl::profile::Timer::microSeconds)<<"ns\n";
-//    std::cout<<timer.elapsedTime(kipl::profile::Timer::milliSeconds)<<"ms\n";
-//    std::cout<<timer.elapsedTime(kipl::profile::Timer::seconds)<<"s\n";
-//    std::cout<<timer.elapsedTime(kipl::profile::Timer::minutes)<<"min\n";
-//    std::cout<<timer.elapsedTime(kipl::profile::Timer::hours)<<"h\n";
-
+    ASSERT_TRUE(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::nanoSeconds)*1e-6/t)<0.01);
+    ASSERT_TRUE(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::microSeconds)*1e-3/t)<0.01);
+    ASSERT_TRUE(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::milliSeconds)/t)<0.01);
+    ASSERT_TRUE(std::fabs(1-timer.elapsedTime(kipl::profile::Timer::seconds)*1e3/t)<0.01);
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TimerTests)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TimerTests)
-#endif
-
-
-#include "tst_timertests.moc"
-
-

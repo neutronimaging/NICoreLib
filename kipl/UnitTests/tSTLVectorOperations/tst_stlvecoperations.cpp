@@ -1,34 +1,12 @@
-#include <QtTest>
-#include <QDebug>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
 
-// add necessary includes here
+#include <iostream>
+#include <vector>
 #include <stltools/stlvecmath.h>
 
-class STLVecOperations : public QObject
-{
-    Q_OBJECT
-
-public:
-    STLVecOperations();
-    ~STLVecOperations();
-
-private slots:
-    void test_medianFilter();
-    void test_MAD();
-
-};
-
-STLVecOperations::STLVecOperations()
-{
-
-}
-
-STLVecOperations::~STLVecOperations()
-{
-
-}
-
-void STLVecOperations::test_medianFilter()
+// No check in the Qt Test version either: runs medianFilter on 1e7 values (prints them only for N < 30).
+TEST(STLVecOperations, test_medianFilter)
 {
     size_t N=10000000;
     std::vector<float> orig(N);
@@ -44,35 +22,19 @@ void STLVecOperations::test_medianFilter()
     if (N<30)
     {
         auto it=result.begin();
-        for (auto &x: orig) 
+        for (auto &x: orig)
         {
-            qDebug()<<x<<(*it);
+            std::cout << x << " " << (*it) << "\n";
             ++it;
         }
-
     }
-
-
-
 }
 
-void STLVecOperations::test_MAD()
+TEST(STLVecOperations, test_MAD)
 {
     std::vector<float> v={0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 1000.0f};
 
     auto mad = MAD(v);
 
-    QVERIFY(mad==3.0);
-
+    ASSERT_TRUE(mad==3.0);
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(STLVecOperations)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(STLVecOperations)
-#endif
-
-#include "include/tst_stlvecoperations.moc"
