@@ -54,13 +54,16 @@ jobs:
         repository: neutronimaging/TestData
         path: TestData
 
-      # Only QtCore and QtTest are needed (unit tests)
+      # Only QtCore and QtTest are needed (unit tests not yet migrated to GoogleTest).
+      # cache: Qt comes from the Actions cache after the first successful run, so a run does not depend on the
+      # Qt download mirrors (a mirror connection error failed the Windows job of PR #5).
     - name: Install Qt
       uses: jurplel/install-qt-action@v4
       with:
         version: '6.8.2'
         dir: '${{ github.workspace }}'
         install-deps: 'true'
+        cache: 'true'
 
     - name: Set QTPATH environment variable
       shell: bash
