@@ -220,12 +220,17 @@ binaries without building.
 
 ## Unit tests
 
-The unit tests come from imagingsuite and used Qt6::Test. All 24 test programs that the build includes now use
-GoogleTest (migrated one program at a time), and the build no longer sets up Qt. Test folders that the build does not include are still Qt Test
-sources: `kipl/UnitTests/{tKIPLStrings, tMorphology, tSegmentationTest, tkiplFFT, tkipliotest, tkiplmorpgeo,
-tkiplmorphalgorithms, tkiplmorphologytest}` (no CMakeLists.txt), `algorithms/UnitTests/{tAdvancedFilters,
-tKiplAdvFilters}` (development code) and `modules/UnitTests/tModuleConfig` (needs ReconFramework from
-imagingsuite). `tools/qtest2gtest.py <tst_file.cpp> [--write]` does the
+The unit tests come from imagingsuite and used Qt6::Test. All 30 test programs that the build includes use
+GoogleTest (migrated one program at a time), and the build does not set up Qt. The test folders that imagingsuite
+did not build either (`kipl/UnitTests/{tKIPLStrings, tSegmentationTest, tkiplFFT, tkiplmorpgeo, tkiplmorphalgorithms,
+tkiplmorphologytest}`, `algorithms/UnitTests/tAdvancedFilters`) were converted and added; their sources were
+updated where the kipl API had changed (`eConnectivity` is an `enum class`, `RepairHoles` takes a `std::vector`,
+`Threshold_Otsu` takes a pointer and a size). Removed as redundant: `tKiplAdvFilters` (older copy of
+`tAdvancedFilters`), the 2018 copy `tSegmentationTest/tst_kiplsegmentationtest.cpp`, and the placeholders
+`tMorphology` and `tFillHole` (`QVERIFY(true)` only); the tests of `tkipliotest` that `tKIPL_IO` lacked are in
+`tKIPL_IO` (suite `kiplIOTest`). `tAdvancedFilters` compiles `AdvancedFilters/nonlocalmeans.cpp` itself, because
+that file is not part of the library. The only Qt Test source left is `modules/UnitTests/tModuleConfig`, which
+needs ReconFramework from imagingsuite. `tools/qtest2gtest.py <tst_file.cpp> [--write]` does the
 mechanical first pass, including fixtures (a test class with members, helpers or a constructor becomes a
 `TEST_F` fixture whose constructor runs before every test), the TestData path and `qDebug()`, and stops with a
 message where a decision is needed (data-driven tests, non-empty `initTestCase`/`cleanupTestCase`, `QString`/`QDir`,

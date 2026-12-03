@@ -1,37 +1,7 @@
-
-
-set(TARGET_NAME "tAdvancedFilters")
-project(tLogging LANGUAGES CXX)
-
-enable_testing()
-
-find_package(QT NAMES Qt6 COMPONENTS Test REQUIRED)
-find_package(Qt6 COMPONENTS Test REQUIRED)
-
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
-
-set(CMAKE_AUTOUIC ON)
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-
-
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-include_directories(
-    ../../../kipl/kipl/include
-    ../../AdvancedFilters
-)
-
-set(SRC_FILES,
-    tst_tadvancedfilterstest.cpp)
-
-add_executable(${TARGET_NAME} tst_tadvancedfilterstest.cpp)
-
-target_link_libraries(${TARGET_NAME}
-    PRIVATE
-        Qt6::Test
-        kipl
-        AdvancedFilters
-    )
-
-add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
+# GoogleTest version of the former Qt Test program (nicore_add_gtest: testsupport/CMakeLists.txt)
+# nonlocalmeans.cpp is not part of the AdvancedFilters library (development code); the test compiles it itself, with
+# the library's export definition so that its symbols are defined, not imported (Windows).
+set(NLM_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/../../AdvancedFilters/nonlocalmeans.cpp)
+nicore_add_gtest(tAdvancedFilters tst_tadvancedfilterstest.cpp ${NLM_SOURCE} LIBRARIES kipl AdvancedFilters)
+set_source_files_properties(${NLM_SOURCE} TARGET_DIRECTORY tAdvancedFilters PROPERTIES COMPILE_DEFINITIONS ADVANCEDFILTERS_LIBRARY)
+target_include_directories(tAdvancedFilters PRIVATE ../../../kipl/kipl/include ../../AdvancedFilters)
