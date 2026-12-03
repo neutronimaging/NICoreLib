@@ -1,5 +1,8 @@
-#include <QtTest>
-#include <QDebug>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
+
+#include <iostream>
+
 // add necessary includes here
 
 #include <vector>
@@ -14,32 +17,19 @@ void floatThread(size_t i, std::vector<float> *fdata);
 
 static inline bool qFuzzyCompare(double p1, double p2, double delta)
 {
-    return (qAbs(p1 - p2) <= delta );
+    return (std::abs(p1 - p2) <= delta );
 }
 
-class kiplFFT : public QObject
+// Fixture: Qt Test built one object for all test functions; GoogleTest builds the fixture (and runs its
+// constructor) for every test.
+class kiplFFT : public ::testing::Test
 {
-    Q_OBJECT
-
-public:
+protected:
     kiplFFT();
     ~kiplFFT();
-
-private slots:
-    void test_FFTdoubleCTor();
-    void test_FFTfloatCTor();
-
-    void test_FFTdouble();
-    void test_FFTfloat();
-
-    void test_FFTdoubleInThreads();
-    void test_FFTfloatInThreads();
-
-private:
-
+protected:
     std::vector<double> ddata;
     std::vector<float>  fdata;
-
 };
 
 kiplFFT::kiplFFT() :
@@ -58,17 +48,41 @@ kiplFFT::~kiplFFT()
 
 }
 
-void kiplFFT::test_FFTdoubleCTor()
+void doubleThread(size_t i, std::vector<double> *ddata)
+{
+    std::cout << "Thread" << " " << i << " " << "started" << std::endl;
+
+    kipl::math::fft::FFTBase fft({ddata->size()});
+
+    std::vector<std::complex<double> > res(ddata->size(),0.0);
+
+    fft(ddata->data(),res.data());
+    std::cout << "Thread" << " " << i << " " << "made it!" << std::endl;
+}
+
+void floatThread(size_t i, std::vector<float> *fdata)
+{
+    std::cout << "Thread" << " " << i << " " << "started" << std::endl;
+
+    kipl::math::fft::FFTBaseFloat fft({fdata->size()});
+
+    std::vector<std::complex<float> > res(fdata->size(),0.0);
+
+    fft(fdata->data(),res.data());
+    std::cout << "Thread" << " " << i << " " << "made it!" << std::endl;
+}
+
+TEST_F(kiplFFT, test_FFTdoubleCTor)
 {
     kipl::math::fft::FFTBase fft({1024UL});
 }
 
-void kiplFFT::test_FFTfloatCTor()
+TEST_F(kiplFFT, test_FFTfloatCTor)
 {
     kipl::math::fft::FFTBaseFloat fft({1024UL});
 }
 
-void kiplFFT::test_FFTdouble()
+TEST_F(kiplFFT, test_FFTdouble)
 {
     kipl::profile::Timer timer;
 
@@ -84,16 +98,16 @@ void kiplFFT::test_FFTdouble()
 
     timer.Toc();
 
-    qDebug() << timer.elapsedTime();
+    std::cout << timer.elapsedTime() << std::endl;
     std::ostringstream msg;
     for (size_t i=0; i<ddata.size(); ++i)
     {
         msg.str(""); msg<<"i="<<i<<" res="<<resR[i]/(resR.size())<<", ddata="<<ddata[i];
-        QVERIFY2(qFuzzyCompare(resR[i]/(resR.size()),ddata[i],1e-9),msg.str().c_str());
+        ASSERT_TRUE(qFuzzyCompare(resR[i]/(resR.size()),ddata[i],1e-9)) << msg.str().c_str();
     }
 }
 
-void kiplFFT::test_FFTfloat()
+TEST_F(kiplFFT, test_FFTfloat)
 {
     kipl::profile::Timer timer;
 
@@ -109,18 +123,17 @@ void kiplFFT::test_FFTfloat()
 
     timer.Toc();
 
-    qDebug() << timer.elapsedTime();
+    std::cout << timer.elapsedTime() << std::endl;
 
     std::ostringstream msg;
     for (size_t i=0; i<ddata.size(); ++i)
     {
         msg.str(""); msg<<"i="<<i<<" res="<<resR[i]/(resR.size())<<", ddata="<<ddata[i];
-        QVERIFY2(qFuzzyCompare(resR[i]/(resR.size()),fdata[i],1e-5),msg.str().c_str());
+        ASSERT_TRUE(qFuzzyCompare(resR[i]/(resR.size()),fdata[i],1e-5)) << msg.str().c_str();
     }
-
 }
 
-void kiplFFT::test_FFTdoubleInThreads()
+TEST_F(kiplFFT, test_FFTdoubleInThreads)
 {
     kipl::profile::Timer timer;
 
@@ -141,10 +154,10 @@ void kiplFFT::test_FFTdoubleInThreads()
 
     timer.Toc();
 
-    qDebug() << timer.elapsedTime();
+    std::cout << timer.elapsedTime() << std::endl;
 }
 
-void kiplFFT::test_FFTfloatInThreads()
+TEST_F(kiplFFT, test_FFTfloatInThreads)
 {
     kipl::profile::Timer timer;
 
@@ -165,33 +178,5 @@ void kiplFFT::test_FFTfloatInThreads()
 
     timer.Toc();
 
-    qDebug() << timer.elapsedTime();
+    std::cout << timer.elapsedTime() << std::endl;
 }
-
-void doubleThread(size_t i, std::vector<double> *ddata)
-{
-    qDebug() << "Thread"<<i<<"started";
-
-    kipl::math::fft::FFTBase fft({ddata->size()});
-
-    std::vector<std::complex<double> > res(ddata->size(),0.0);
-
-    fft(ddata->data(),res.data());
-    qDebug() << "Thread"<<i<<"made it!";
-}
-
-void floatThread(size_t i, std::vector<float> *fdata)
-{
-    qDebug() << "Thread"<<i<<"started";
-
-    kipl::math::fft::FFTBaseFloat fft({fdata->size()});
-
-    std::vector<std::complex<float> > res(fdata->size(),0.0);
-
-    fft(fdata->data(),res.data());
-    qDebug() << "Thread"<<i<<"made it!";
-}
-
-QTEST_APPLESS_MAIN(kiplFFT)
-
-#include "tst_kiplfft.moc"

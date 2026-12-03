@@ -1,35 +1,14 @@
-#include <string>
-#include <QString>
-#include <QtTest>
-#include <QDebug>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
 
+#include <iostream>
+
+#include <string>
 #include <strings/filenames.h>
 #include <strings/miscstring.h>
 #include <strings/string2array.h>
 
-class TKIPLStringsTest : public QObject
-{
-    Q_OBJECT
-
-public:
-    TKIPLStringsTest();
-
-private Q_SLOTS:
-    void testMakeFileName();
-    void testGetStrNum();
-    void testStripFileName();
-    void testExtractWildCard();
-    void testCheckPathSlashes();
-    void testGetFileExtension();
-    void testString2List_strings();
-    void testString2Array_strings();
-};
-
-TKIPLStringsTest::TKIPLStringsTest()
-{
-}
-
-void TKIPLStringsTest::testMakeFileName()
+TEST(TKIPLStringsTest, testMakeFileName)
 {
     std::string mask="test_###.txt";
     std::string fname,ext;
@@ -38,8 +17,8 @@ void TKIPLStringsTest::testMakeFileName()
 
     kipl::strings::filenames::MakeFileName(mask,1,fname,ext,'#','0');
 
-    QVERIFY(fname==validation_name);
-    QVERIFY(ext==validation_ext);
+    ASSERT_TRUE(fname==validation_name);
+    ASSERT_TRUE(ext==validation_ext);
 
     mask="test#.abc";
     validation_name="test100.abc";
@@ -47,18 +26,15 @@ void TKIPLStringsTest::testMakeFileName()
 
     kipl::strings::filenames::MakeFileName(mask,100,fname,ext,'#','0');
 
-    QVERIFY(fname==validation_name);
-    QVERIFY(ext==validation_ext);
-
+    ASSERT_TRUE(fname==validation_name);
+    ASSERT_TRUE(ext==validation_ext);
 }
 
-void TKIPLStringsTest::testGetStrNum()
+TEST(TKIPLStringsTest, testGetStrNum)
 {
-
-
 }
 
-void TKIPLStringsTest::testStripFileName()
+TEST(TKIPLStringsTest, testStripFileName)
 {
     std::string fname;
     std::string name;
@@ -74,16 +50,16 @@ void TKIPLStringsTest::testStripFileName()
     #endif
     kipl::strings::filenames::CheckPathSlashes(ref,false);
 
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
 
     fname="file01.txt.csv";
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
-    QCOMPARE(ext[1],std::string(".csv"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
+    NICORE_COMPARE(ext[1], std::string(".csv"));
 
     fname="w/file01.txt";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
@@ -92,99 +68,92 @@ void TKIPLStringsTest::testStripFileName()
     ref = "w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
 
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
 
     fname="/w/file01.txt";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
     ref = "/w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
 
     fname="q/w/file01.txt";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
     ref = "q/w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
-    qDebug() << path.c_str() <<", "<< ref.c_str();
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
+    std::cout << path.c_str() << " " << ", " << " " << ref.c_str() << std::endl;
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
 
     fname="/q/w/file01.txt";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
     ref = "/q/w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
-
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
 
     fname="w/file01.txt.csv";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
     ref = "w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
-    QCOMPARE(ext[1],std::string(".csv"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
+    NICORE_COMPARE(ext[1], std::string(".csv"));
 
     fname="/w/file01.txt.csv";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
     ref = "/w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
-    QCOMPARE(ext[1],std::string(".csv"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
+    NICORE_COMPARE(ext[1], std::string(".csv"));
 
     fname="q/w/file01.txt.csv";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
     ref = "q/w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
-    QCOMPARE(ext[1],std::string(".csv"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
+    NICORE_COMPARE(ext[1], std::string(".csv"));
 
     fname="/q/w/file01.txt.csv";
     kipl::strings::filenames::CheckPathSlashes(fname,false);
     kipl::strings::filenames::StripFileName(fname,path,name,ext);
     ref = "/q/w/";
     kipl::strings::filenames::CheckPathSlashes(ref,false);
-    QCOMPARE(path,ref);
-    QCOMPARE(name,std::string("file01"));
-    QCOMPARE(ext[0],std::string(".txt"));
-    QCOMPARE(ext[1],std::string(".csv"));
+    NICORE_COMPARE(path, ref);
+    NICORE_COMPARE(name, std::string("file01"));
+    NICORE_COMPARE(ext[0], std::string(".txt"));
+    NICORE_COMPARE(ext[1], std::string(".csv"));
 }
 
-void TKIPLStringsTest::testExtractWildCard()
+TEST(TKIPLStringsTest, testExtractWildCard)
 {
-
-
 }
 
-void TKIPLStringsTest::testCheckPathSlashes()
+TEST(TKIPLStringsTest, testCheckPathSlashes)
 {
-
-
 }
 
-void TKIPLStringsTest::testGetFileExtension()
+TEST(TKIPLStringsTest, testGetFileExtension)
 {
-
-
 }
 
-void TKIPLStringsTest::testString2List_strings()
+TEST(TKIPLStringsTest, testString2List_strings)
 {
     std::string str="hej hopp hopsan testing";
 
@@ -192,17 +161,15 @@ void TKIPLStringsTest::testString2List_strings()
 
     size_t n=kipl::strings::String2List(str,sl);
 
-    QCOMPARE(n,4UL);
+    NICORE_COMPARE(n, 4UL);
     auto it=sl.begin();
-    QCOMPARE(*it,std::string("hej")); ++it;
-    QCOMPARE(*it,std::string("hopp")); ++it;
-    QCOMPARE(*it,std::string("hopsan")); ++it;
-    QCOMPARE(*it,std::string("testing"));
-
-
+    NICORE_COMPARE(*it, std::string("hej")); ++it;
+    NICORE_COMPARE(*it, std::string("hopp")); ++it;
+    NICORE_COMPARE(*it, std::string("hopsan")); ++it;
+    NICORE_COMPARE(*it, std::string("testing"));
 }
 
-void TKIPLStringsTest::testString2Array_strings()
+TEST(TKIPLStringsTest, testString2Array_strings)
 {
     std::string str="hej hopp hopsan testing";
 
@@ -210,14 +177,10 @@ void TKIPLStringsTest::testString2Array_strings()
 
     size_t n=kipl::strings::String2Array(str,sl);
 
-    QCOMPARE(n,4UL);
+    NICORE_COMPARE(n, 4UL);
     auto it=sl.begin();
-    QCOMPARE(*it,std::string("hej")); ++it;
-    QCOMPARE(*it,std::string("hopp")); ++it;
-    QCOMPARE(*it,std::string("hopsan")); ++it;
-    QCOMPARE(*it,std::string("testing"));
+    NICORE_COMPARE(*it, std::string("hej")); ++it;
+    NICORE_COMPARE(*it, std::string("hopp")); ++it;
+    NICORE_COMPARE(*it, std::string("hopsan")); ++it;
+    NICORE_COMPARE(*it, std::string("testing"));
 }
-
-QTEST_APPLESS_MAIN(TKIPLStringsTest)
-
-#include "tst_tkiplstringstest.moc"

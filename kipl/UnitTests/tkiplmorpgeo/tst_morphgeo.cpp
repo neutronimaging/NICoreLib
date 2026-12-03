@@ -1,7 +1,9 @@
-#include <QtTest>
+// GoogleTest version of the former Qt Test program (same test names and checks).
+#include <nicore_test.h>
+
+#include <iostream>
 
 // add necessary includes here
-#include <QDebug>
 #include <sstream>
 
 #include <base/timage.h>
@@ -12,39 +14,18 @@
 #include <morphology/morphextrema.h>
 #include <io/io_tiff.h>
 
-class morphgeo : public QObject
+// Fixture: Qt Test built one object for all test functions; GoogleTest builds the fixture (and runs its
+// constructor) for every test.
+class morphgeo : public ::testing::Test
 {
-    Q_OBJECT
-
-public:
+protected:
     morphgeo();
     ~morphgeo();
-
-private:
+protected:
     void loadData();
     kipl::base::TImage<float,2> img;
     kipl::base::TImage<float,2> bilevelimg;
-
-private slots:
-    void test_RecByDilation();
-    void test_RecByErosion();
-    void testSelfDualReconstruction();
-
     // Derived algorithms
-    void testRemoveEdgeObjects();
-    void testRMin();
-    void testRMax();
-    void testhMax();
-    void testExtendedMax();
-    void testhMin();
-    void testExtendedMin();
-    void testMinImpose();
-    void testFillHole();
-    void testFillHoleTransposedTiming();
-    void testFillHoleTiming();
-    void testFillPeaksTransposedTiming();
-    void testFillPeaksTiming();
-    void testFillPeaks();
     //void testFillExtrema();
 };
 
@@ -60,18 +41,13 @@ morphgeo::~morphgeo()
 
 void morphgeo::loadData()
 {
-#ifdef DEBUG
-    kipl::io::ReadTIFF(img,"../../imagingsuite/core/kipl/UnitTests/data/scroll_256.tif");
-    kipl::io::ReadTIFF(bilevelimg,"../../imagingsuite/core/kipl/UnitTests/data/bilevel_ws.tif");
-#else
-    kipl::io::ReadTIFF(img,"../imagingsuite/core/kipl/UnitTests/data/scroll_256.tif");
-    kipl::io::ReadTIFF(bilevelimg,"../imagingsuite/core/kipl/UnitTests/data/bilevel_ws.tif");
-#endif
+    kipl::io::ReadTIFF(img,nicore::test::dataPath()+"2D/tiff/scroll_256.tif");
+    kipl::io::ReadTIFF(bilevelimg,nicore::test::dataPath()+"2D/tiff/bilevel_ws.tif");
     kipl::io::WriteTIFF(img,"scroll_256.tif");
     kipl::io::WriteTIFF(bilevelimg,"bilevel_ws.tif");
 }
 
-void morphgeo::test_RecByDilation()
+TEST_F(morphgeo, test_RecByDilation)
 {
     kipl::base::TImage<float,2> img2;
     img2.Clone(img);
@@ -80,12 +56,12 @@ void morphgeo::test_RecByDilation()
     kipl::base::TImage<float,2> ref,dev;
     ref=kipl::morphology::old::RecByDilation(img2,img,kipl::morphology::conn8);
     try {
-        dev=kipl::morphology::RecByDilation(img2,img,kipl::base::conn8);
+        dev=kipl::morphology::RecByDilation(img2,img,kipl::base::eConnectivity::conn8);
     } catch (kipl::base::KiplException &e) {
-        qDebug() << e.what();
+        std::cout << e.what() << std::endl;
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -96,26 +72,26 @@ void morphgeo::test_RecByDilation()
 
     kipl::io::WriteTIFF(ref,"recdil_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"recdil_dev.tif",kipl::base::Float32);
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 }
 
-void morphgeo::test_RecByErosion()
+TEST_F(morphgeo, test_RecByErosion)
 {
     kipl::base::TImage<float,2> img2;
     img2.Clone(img);
     img2+=1.0f;
 
     kipl::base::TImage<float,2> ref,dev;
-//    QBENCHMARK
+//    NICORE_TIMED("test_RecByErosion")
     {
         ref=kipl::morphology::old::RecByErosion(img,img2,kipl::morphology::conn8);
     }
-//   QBENCHMARK
+//   NICORE_TIMED("test_RecByErosion")
     {
-        dev=kipl::morphology::RecByErosion(img,img2,kipl::base::conn8);
+        dev=kipl::morphology::RecByErosion(img,img2,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -126,34 +102,30 @@ void morphgeo::test_RecByErosion()
 
     kipl::io::WriteTIFF(ref,"recero_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"recero_dev.tif",kipl::base::Float32);
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 }
 
-void morphgeo::testSelfDualReconstruction()
+TEST_F(morphgeo, testSelfDualReconstruction)
 {
     kipl::base::TImage<float,2> img;
-#ifdef DEBUG
-    kipl::io::ReadTIFF(img,"../../imagingsuite/core/kipl/UnitTests/data/scroll_256.tif");
-#else
-    kipl::io::ReadTIFF(img,"../imagingsuite/core/kipl/UnitTests/data/scroll_256.tif");
-#endif
+    kipl::io::ReadTIFF(img,nicore::test::dataPath()+"2D/tiff/scroll_256.tif");
 
     kipl::base::TImage<float,2> img2;
     img2.Clone(img);
     img2+=1.0f;
 
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testSelfDualReconstruction")
     {
         ref=kipl::morphology::old::SelfDualReconstruction(img,img2,kipl::morphology::conn8);
     }
 
-    //QBENCHMARK
+    //NICORE_TIMED("testSelfDualReconstruction")
     {
-        dev=kipl::morphology::SelfDualReconstruction(img,img2,kipl::base::conn8);
+        dev=kipl::morphology::SelfDualReconstruction(img,img2,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -162,27 +134,27 @@ void morphgeo::testSelfDualReconstruction()
             cnt++;
     }
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 
     kipl::io::WriteTIFF(ref,"recself_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"recselg_dev.tif",kipl::base::Float32);
 }
 
-void morphgeo::testRemoveEdgeObjects()
+TEST_F(morphgeo, testRemoveEdgeObjects)
 {
-    QSKIP("This test hangs");
+    GTEST_SKIP() << "This test hangs";
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testRemoveEdgeObjects")
     {
         ref=kipl::morphology::old::RemoveEdgeObj(bilevelimg,kipl::morphology::conn8);
     }
 
-    //QBENCHMARK
+    //NICORE_TIMED("testRemoveEdgeObjects")
     {
-        dev=kipl::morphology::RemoveEdgeObj(bilevelimg,kipl::base::conn8);
+        dev=kipl::morphology::RemoveEdgeObj(bilevelimg,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -191,26 +163,26 @@ void morphgeo::testRemoveEdgeObjects()
             cnt++;
     }
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 
     kipl::io::WriteTIFF(ref,"removeedges_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"removeedges_dev.tif",kipl::base::Float32);
 }
 
-void morphgeo::testRMin()
+TEST_F(morphgeo, testRMin)
 {
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testRMin")
     {
         kipl::morphology::old::RMin(img,ref,kipl::morphology::conn8,false);
     }
 
-    //QBENCHMARK
+    //NICORE_TIMED("testRMin")
     {
-        kipl::morphology::RMin(img,dev,kipl::base::conn8,false);
+        kipl::morphology::RMin(img,dev,kipl::base::eConnectivity::conn8,false);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -222,23 +194,23 @@ void morphgeo::testRMin()
     kipl::io::WriteTIFF(ref,"rmin_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"rmin_dev.tif",kipl::base::Float32);
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 }
 
-void morphgeo::testRMax()
+TEST_F(morphgeo, testRMax)
 {
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testRMax")
     {
         kipl::morphology::old::RMax(img,ref,kipl::morphology::conn8);
     }
 
-    //QBENCHMARK
+    //NICORE_TIMED("testRMax")
     {
-        kipl::morphology::RMax(img,dev,kipl::base::conn8);
+        kipl::morphology::RMax(img,dev,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -247,26 +219,26 @@ void morphgeo::testRMax()
             cnt++;
     }
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 
     kipl::io::WriteTIFF(ref,"rmax_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"rmax_dev.tif",kipl::base::Float32);
 }
 
-void morphgeo::testhMax()
+TEST_F(morphgeo, testhMax)
 {
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testhMax")
     {
         kipl::morphology::old::hMax(img,ref,5.0f,kipl::morphology::conn8);
     }
 
-    QBENCHMARK
+    NICORE_TIMED("testhMax")
     {
-        kipl::morphology::hMax(img,dev,5.0f,kipl::base::conn8);
+        kipl::morphology::hMax(img,dev,5.0f,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -275,26 +247,26 @@ void morphgeo::testhMax()
             cnt++;
     }
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 
     kipl::io::WriteTIFF(ref,"hmax_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"hmax_dev.tif",kipl::base::Float32);
 }
 
-void morphgeo::testExtendedMax()
+TEST_F(morphgeo, testExtendedMax)
 {
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testExtendedMax")
     {
         kipl::morphology::old::ExtendedMax(img,ref,5.0f,kipl::morphology::conn8);
     }
 
-    //QBENCHMARK
+    //NICORE_TIMED("testExtendedMax")
     {
-        kipl::morphology::ExtendedMax(img,dev,5.0f,kipl::base::conn8);
+        kipl::morphology::ExtendedMax(img,dev,5.0f,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -303,26 +275,26 @@ void morphgeo::testExtendedMax()
             cnt++;
     }
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 
     kipl::io::WriteTIFF(ref,"emax_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"emax_dev.tif",kipl::base::Float32);
 }
 
-void morphgeo::testhMin()
+TEST_F(morphgeo, testhMin)
 {
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testhMin")
     {
         kipl::morphology::old::hMin(img,ref,5.0f,kipl::morphology::conn8);
     }
 
-    //QBENCHMARK
+    //NICORE_TIMED("testhMin")
     {
-        kipl::morphology::hMin(img,dev,5.0f,kipl::base::conn8);
+        kipl::morphology::hMin(img,dev,5.0f,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -331,28 +303,28 @@ void morphgeo::testhMin()
             cnt++;
     }
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 
     kipl::io::WriteTIFF(ref,"hmin_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"hmin_dev.tif",kipl::base::Float32);
 }
 
-void morphgeo::testExtendedMin()
+TEST_F(morphgeo, testExtendedMin)
 {
-    QSKIP("Function under development");
+    GTEST_SKIP() << "Function under development";
     loadData();
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testExtendedMin")
     {
         kipl::morphology::old::ExtendedMin(img,ref,5.0f,kipl::morphology::conn4);
     }
 
-    //QBENCHMARK
+    //NICORE_TIMED("testExtendedMin")
     {
-        kipl::morphology::ExtendedMin(img,dev,5.0f,kipl::base::conn4);
+        kipl::morphology::ExtendedMin(img,dev,5.0f,kipl::base::eConnectivity::conn4);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -362,29 +334,29 @@ void morphgeo::testExtendedMin()
     }
     kipl::io::WriteTIFF(ref,"emin_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"emin_dev.tif",kipl::base::Float32);
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 }
 
-void morphgeo::testMinImpose()
+TEST_F(morphgeo, testMinImpose)
 {
-    QSKIP("Not implemented");
+    GTEST_SKIP() << "Not implemented";
 }
 
-void morphgeo::testFillHole()
+TEST_F(morphgeo, testFillHole)
 {
     loadData();
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testFillHole")
     {
         ref=kipl::morphology::old::FillHole(img,kipl::morphology::conn8);
     }
 
-    QBENCHMARK
+    NICORE_TIMED("testFillHole")
     {
-        dev=kipl::morphology::FillHole(img,kipl::base::conn8);
+        dev=kipl::morphology::FillHole(img,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -396,10 +368,10 @@ void morphgeo::testFillHole()
     kipl::io::WriteTIFF(ref,"fillhole_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"fillhole_dev.tif",kipl::base::Float32);
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 }
 
-void morphgeo::testFillHoleTransposedTiming()
+TEST_F(morphgeo, testFillHoleTransposedTiming)
 {
     loadData();
 
@@ -409,13 +381,13 @@ void morphgeo::testFillHoleTransposedTiming()
 
     copy_n(img.GetDataPtr(),input.Size(),input.GetDataPtr());
 
-    QBENCHMARK
+    NICORE_TIMED("testFillHoleTransposedTiming")
     {
-        dev=kipl::morphology::FillHole(input,kipl::base::conn8);
+        dev=kipl::morphology::FillHole(input,kipl::base::eConnectivity::conn8);
     }
 }
 
-void morphgeo::testFillHoleTiming()
+TEST_F(morphgeo, testFillHoleTiming)
 {
     loadData();
     std::vector<size_t> dims = {1024,64};
@@ -424,27 +396,58 @@ void morphgeo::testFillHoleTiming()
 
     copy_n(img.GetDataPtr(),input.Size(),input.GetDataPtr());
 
-    QBENCHMARK
+    NICORE_TIMED("testFillHoleTiming")
     {
-        dev=kipl::morphology::FillHole(input,kipl::base::conn8);
+        dev=kipl::morphology::FillHole(input,kipl::base::eConnectivity::conn8);
     }
 }
 
-void morphgeo::testFillPeaks()
+TEST_F(morphgeo, testFillPeaksTransposedTiming)
+{
+    loadData();
+
+    std::vector<size_t> dims = {64,1024};
+    kipl::base::TImage<float,2> input(dims);
+    kipl::base::TImage<float,2> dev;
+
+    copy_n(img.GetDataPtr(),input.Size(),input.GetDataPtr());
+
+    NICORE_TIMED("testFillPeaksTransposedTiming")
+    {
+        dev=kipl::morphology::FillPeaks(input,kipl::base::eConnectivity::conn8);
+    }
+}
+
+TEST_F(morphgeo, testFillPeaksTiming)
+{
+    loadData();
+    std::vector<size_t> dims = {1024,64};
+    kipl::base::TImage<float,2> input(dims);
+    kipl::base::TImage<float,2> dev;
+
+    copy_n(img.GetDataPtr(),input.Size(),input.GetDataPtr());
+
+    NICORE_TIMED("testFillPeaksTiming")
+    {
+        dev=kipl::morphology::FillPeaks(input,kipl::base::eConnectivity::conn8);
+    }
+}
+
+TEST_F(morphgeo, testFillPeaks)
 {
     loadData();
     kipl::base::TImage<float,2> ref,dev;
-    //QBENCHMARK
+    //NICORE_TIMED("testFillPeaks")
     {
         ref=kipl::morphology::old::FillPeaks(img,kipl::morphology::conn8);
     }
 
-    QBENCHMARK
+    NICORE_TIMED("testFillPeaks")
     {
-        dev=kipl::morphology::FillPeaks(img,kipl::base::conn8);
+        dev=kipl::morphology::FillPeaks(img,kipl::base::eConnectivity::conn8);
     }
 
-    QCOMPARE(ref.Size(),dev.Size());
+    NICORE_COMPARE(ref.Size(), dev.Size());
     std::ostringstream msg;
     size_t cnt=0;
     for (size_t i=0; i<ref.Size(); ++i)
@@ -456,42 +459,5 @@ void morphgeo::testFillPeaks()
     kipl::io::WriteTIFF(ref,"fillpeaks_ref.tif",kipl::base::Float32);
     kipl::io::WriteTIFF(dev,"fillpeaks_dev.tif",kipl::base::Float32);
 
-    QCOMPARE(cnt,0UL);
+    NICORE_COMPARE(cnt, 0UL);
 }
-
-void morphgeo::testFillPeaksTransposedTiming()
-{
-    loadData();
-
-    std::vector<size_t> dims = {64,1024};
-    kipl::base::TImage<float,2> input(dims);
-    kipl::base::TImage<float,2> dev;
-
-    copy_n(img.GetDataPtr(),input.Size(),input.GetDataPtr());
-
-    QBENCHMARK
-    {
-        dev=kipl::morphology::FillPeaks(input,kipl::base::conn8);
-    }
-}
-
-void morphgeo::testFillPeaksTiming()
-{
-    loadData();
-    std::vector<size_t> dims = {1024,64};
-    kipl::base::TImage<float,2> input(dims);
-    kipl::base::TImage<float,2> dev;
-
-    copy_n(img.GetDataPtr(),input.Size(),input.GetDataPtr());
-
-    QBENCHMARK
-    {
-        dev=kipl::morphology::FillPeaks(input,kipl::base::conn8);
-    }
-}
-
-QTEST_APPLESS_MAIN(morphgeo)
-
-#include "tst_morphgeo.moc"
-
-
