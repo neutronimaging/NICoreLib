@@ -103,6 +103,10 @@ class NICoreLibRecipe(ConanFile):
         # package built on a newer CPU (e.g. AVX-512) runs on any x86_64 runner (SIGILL otherwise).
         if self.settings.arch == "x86_64":
             self.options["openblas"].target = "HASWELL"
+        # No HDF5: NICoreLib does not use it (the NeXus reader needs HAVE_NEXUS, which no build defines;
+        # ImageReader::ReadHDF throws "not implemented"). Armadillo would otherwise require HDF5 for its
+        # HDF5 matrix I/O, which NICoreLib does not call.
+        self.options["armadillo"].use_hdf5 = False
 
     def requirements(self):
         self.requires("zlib/[1.3.1]")
@@ -112,7 +116,6 @@ class NICoreLibRecipe(ConanFile):
         self.requires("libtiff/[4.7.1]")
         self.requires("fftw/[3.3.10]")
         self.requires("cfitsio/[4.6.3]")
-        self.requires("hdf5/[1.14.6]")
         self.requires("nlohmann_json/[3.12.0]")
         if self.options.with_python:
             self.requires("pybind11/3.0.1")
@@ -198,7 +201,7 @@ class NICoreLibRecipe(ConanFile):
             return c
 
         kipl_requires = ["zlib::zlib", "openblas::openblas", "libxml2::libxml2", "armadillo::armadillo",
-                         "libtiff::libtiff", "fftw::fftw", "cfitsio::cfitsio", "hdf5::hdf5",
+                         "libtiff::libtiff", "fftw::fftw", "cfitsio::cfitsio",
                          "nlohmann_json::nlohmann_json"]
         if self.settings.os == "Windows":
             kipl_requires.append("dirent::dirent")
