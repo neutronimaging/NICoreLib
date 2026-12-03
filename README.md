@@ -12,7 +12,7 @@ dependencies, so that other projects can use it as a Conan package.
 
 | Library | Folder | Purpose |
 |---|---|---|
-| `kipl` | `kipl/kipl` | Image container `kipl::base::TImage`, I/O (TIFF, FITS, HDF5, ...), filters, morphology, segmentation, math, FFT, logging, thread pool |
+| `kipl` | `kipl/kipl` | Image container `kipl::base::TImage`, I/O (TIFF, FITS, ...), filters, morphology, segmentation, math, FFT, logging, thread pool |
 | `ImagingAlgorithms` | `algorithms/ImagingAlgorithms` | Image correction: averaging, normalization, spot cleaning, stripe filter, polynomial correction, centre of rotation, ... |
 | `AdvancedFilters` | `algorithms/AdvancedFilters` | Nonlinear diffusion, inverse scale space and non-local means filters |
 | `ImagingQAAlgorithms` | `algorithms/ImagingQAAlgorithms` | Quality assurance: ball and contrast phantoms, resolution and collimation estimates, profiles |
@@ -30,9 +30,11 @@ tests of the bindings), `profiles` (Conan profiles), `test_package` (Conan consu
 `.github/workflows` (CI). `modules/ReaderGUI` (Qt Widgets/Charts and QtAddons) is built in imagingsuite, not here.
 
 Dependencies (from [ConanCenter](https://conan.io/center), see `conanfile.py`): armadillo,
-OpenBLAS, FFTW, libtiff, cfitsio, HDF5, libxml2, zlib, nlohmann_json, pybind11 (python modules),
+OpenBLAS, FFTW, libtiff, cfitsio, libxml2, zlib, nlohmann_json, pybind11 (python modules),
 dirent (Windows), sse2neon (arm64); GoogleTest for the unit tests (not passed on to package consumers).
-The build needs no Qt.
+The build needs no Qt and no HDF5: HDF5/NeXus reading (`io_nexus`, `ImageReader::ReadHDF`) is not built
+(`HAVE_NEXUS` is not defined), and armadillo is built with `use_hdf5=False`. Consumers that use HDF5
+themselves must require it in their own recipe.
 
 ## Building
 
@@ -121,7 +123,7 @@ kipl adds the OpenMP runtime (`gomp`) on Linux.
 
 | CMake target | Requires |
 |---|---|
-| `nicorelib::kipl` | armadillo, OpenBLAS, FFTW, libtiff, cfitsio, HDF5, libxml2, zlib, nlohmann_json (+ dirent on Windows, sse2neon on arm64) |
+| `nicorelib::kipl` | armadillo, OpenBLAS, FFTW, libtiff, cfitsio, libxml2, zlib, nlohmann_json (+ dirent on Windows, sse2neon on arm64) |
 | `nicorelib::ModuleConfig` | kipl, libxml2 |
 | `nicorelib::ImagingAlgorithms` | kipl |
 | `nicorelib::AdvancedFilters` | kipl |
