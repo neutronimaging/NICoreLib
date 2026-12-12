@@ -27,7 +27,8 @@ dependencies, so that other projects can use it as a Conan package.
 
 Other folders: `*/UnitTests` (GoogleTest unit tests, run by ctest; see [Unit tests](#unit-tests)), `testsupport` (GoogleTest helpers), `python/tests` (pytest smoke
 tests of the bindings), `profiles` (Conan profiles), `test_package` (Conan consumer check),
-`.github/workflows` (CI). `modules/ReaderGUI` (Qt Widgets/Charts and QtAddons) is built in imagingsuite, not here.
+`.github/workflows` (CI). ReaderGUI (Qt Widgets/Charts) is not part of NICoreLib; it lives in imagingsuite's
+`GUI/qt/ReaderGUI` (Qt GUI layer).
 
 Dependencies (from [ConanCenter](https://conan.io/center), see `conanfile.py`): armadillo,
 OpenBLAS, FFTW, libtiff, cfitsio, libxml2, zlib, nlohmann_json, pybind11 (python modules),
