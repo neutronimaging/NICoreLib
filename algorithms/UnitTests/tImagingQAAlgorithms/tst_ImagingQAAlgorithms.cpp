@@ -13,8 +13,6 @@
 #include <filters/filter.h>
 #include <strings/filenames.h>
 
-// contrastsampleanalysis.h uses std::list without including <list> (the Qt Test headers used to provide it)
-#include <list>
 #include <contrastsampleanalysis.h>
 #include <resolutionestimators.h>
 #include <profileextractor.h>

@@ -1,0 +1,53 @@
+# Changelog
+
+Changes of NICoreLib releases. Versions come from the git tags (see *Version* in `README.md`); NICoreLib's history
+before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/neutronimaging/imagingsuite), so
+`v4.5.1` is imagingsuite's tag.
+
+## 4.6.0 — not yet released
+
+First release of NICoreLib as a repository and Conan package of its own. Compared with `core/` in imagingsuite
+4.5.1:
+
+### Packaging and build
+
+- Root Conan recipe and CMake build: package `nicorelib` with one Conan component and CMake target per library
+  (`nicorelib::kipl`, …) and `nicorelib::nicorelib` for all; version from the git tags; `test_package` (#1).
+- Conan option `shared=False`: static libraries with static dependencies (#2).
+- Options `with_tests` (GoogleTest unit tests) and `with_python` (pybind11 modules `imgalg`, `advfilters`).
+- Profiles for Linux (gcc 11), macOS arm64 (Apple clang) and Windows (VS 2022 `windows_msvc_17_release`, VS 2026
+  `windows_msvc_18_release`); pixi tasks for building, testing and packaging.
+- GitHub Actions for the libraries (shared and static packages) and the python modules on Linux, macOS and Windows
+  (`windows-2025` with VS 2026), with a Conan cache per workflow and runner image (#1, #13).
+- `conan-config/`: Conan compatibility plugin that lets VS 2026 (MSVC 195) builds use ConanCenter's VS 2022 binaries
+  (`pixi run conan-config` or `conan config install conan-config`) (#13).
+- CMake 3.30 or newer; 4.2 or newer for VS 2026.
+
+### Removed
+
+- HDF5: no longer a dependency (it was unused); armadillo is built with `use_hdf5=False` (#10).
+- ReaderGUI (Qt GUI library): it belongs to the GUI layer and is in imagingsuite's `GUI/qt/ReaderGUI` (#12).
+- Qt: the unit tests no longer use Qt Test, so building and testing NICoreLib needs no Qt (#3–#9, #11).
+
+### Library changes (made in imagingsuite after 4.5.1, before the split)
+
+- **Source-incompatible:** `kipl::base::eConnectivity` and `ImagingAlgorithms::eAverageImageMethod` are now
+  `enum class`; use qualified names such as `kipl::base::eConnectivity::conn8`.
+- Average images: MAD-weighted average (`eAverageImageMethod::MADWeightedAverage`); sigma clipping
+  (`math/sigmaclip.h`); `std::vector` version of `median_STL`.
+- `argsort` (`algorithms/sortalg.h`); `ImagePatchExtractor` (`base/tsubimage.h`) with boundary checks; const access
+  operators of `TImage` fixed.
+- Spot cleaning: the sort-spot-clean algorithm (`sortspotclean.h`, also in `imgalg`) with an absolute threshold;
+  dilation of pixel lists with 4- and 8-connectivity (`algorithms/listmorphology.h`).
+- Windows: `windows.h` min/max conflict in `utilities/threadpool.h` fixed.
+
+### Fixes in NICoreLib
+
+- `TMedianFilter`: out-of-bounds reads at the right and bottom image edges.
+- `gradientGuidedThreshold`: did not compile after the `eConnectivity` change (#11).
+- `contrastsampleanalysis.h` includes `<list>` itself (it relied on other headers to provide it).
+
+### Unit tests
+
+- All unit tests use GoogleTest (`testsupport/` helpers, `NICORE_TIMED` for timing output) and run with ctest;
+  pytest smoke tests for the python modules (#3–#9, #11).
