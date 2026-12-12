@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.30)
 
 # The version is taken from the git tags (conanfile.py set_version, git describe below); this one is
 # only the fallback for source copies without git: keep it at the latest release tag.
-project(NICoreLib VERSION 4.5.1 LANGUAGES CXX)
+project(NICoreLib VERSION 4.6.0 LANGUAGES CXX)
 
 option(BUILD_TESTS "Build the GoogleTest unit tests" ON)
 option(BUILD_PYTHON "Build the pybind11 python modules" ON)

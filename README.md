@@ -143,11 +143,11 @@ The package version comes from the git tags (`set_version` in `conanfile.py`):
 | Checkout | Version |
 |---|---|
 | on tag `v4.6.0` | `4.6.0` |
-| N commits after `v4.5.1` | `4.5.2-dev.N+g<commit>` (pre-release of the next patch version) |
+| N commits after `v4.6.0` | `4.6.1-dev.N+g<commit>` (pre-release of the next patch version) |
 | no git or no tags | `project(NICoreLib VERSION ...)` in `CMakeLists.txt` |
 
-A release is a tag: `git tag v4.6.0 && git push --tags`. Version ranges such as
-`nicorelib/[>=4.5 <5]` resolve to releases only; development versions need the exact version or
+A release is a tag: `git tag v4.6.0 && git push --tags`; the changes are in [CHANGELOG.md](CHANGELOG.md).
+Version ranges such as `nicorelib/[>=4.6 <5]` resolve to releases only; development versions need the exact version or
 `include_prerelease` in the range. `conan create . --version x.y.z` sets a version explicitly.
 
 ### Consumer project
@@ -163,7 +163,7 @@ class MyApp(ConanFile):
     generators = "CMakeDeps", "CMakeToolchain"
 
     def requirements(self):
-        self.requires("nicorelib/[>=4.5 <5]")
+        self.requires("nicorelib/[>=4.6 <5]")
 
     def layout(self):
         cmake_layout(self)
@@ -208,13 +208,13 @@ home keeps the binaries for later runs.
   with:
     repository: neutronimaging/NICoreLib
     path: NICoreLib
-    ref: v4.5.1                              # tag, branch or commit
+    ref: v4.6.0                              # tag, branch or commit
     fetch-depth: 0                           # tags are needed for the version
     token: ${{ secrets.NICORELIB_TOKEN }}    # if the repository is private
 - uses: actions/cache@v5
   with:
     path: ${{ env.CONAN_HOME }}
-    key: ${{ runner.os }}-conan-${{ hashFiles('conanfile.py') }}-nicorelib-v4.5.1
+    key: ${{ runner.os }}-conan-${{ hashFiles('conanfile.py') }}-nicorelib-v4.6.0
     restore-keys: ${{ runner.os }}-conan-
 - run: conan export NICoreLib
 - run: conan build . --profile:all <profile> --build=missing
@@ -289,7 +289,8 @@ Both use `prefix-dev/setup-pixi` with the locked environment and cache the Conan
 * OpenBLAS is built for a CPU baseline so that cached binaries run on any CI runner: x86_64 with
   `TARGET=HASWELL` (AVX2) and, on Linux, `DYNAMIC_ARCH`; macOS arm64 with `TARGET=VORTEX` (Apple M1,
   runs on all Apple Silicon; OpenBLAS 0.3.30 with `DYNAMIC_ARCH` does not link with Apple clang 21).
-* CMake 4.5 breaks the FFTW 3.3.10 recipe build; `pixi.toml` keeps CMake below 4.5.
+* CMake: pixi uses 4.5.1. An earlier FFTW 3.3.10 build failure with CMake 4.5 did not reproduce (2026-12-12), so
+  the `<4.5` limit was lifted.
 * Licence: GNU General Public License v3.0 ([LICENSE](LICENSE)), as for
   [imagingsuite](https://github.com/neutronimaging/imagingsuite), where the code comes from.
 * AI use: the build, CI and packaging files and the documentation were written with AI assistance;
