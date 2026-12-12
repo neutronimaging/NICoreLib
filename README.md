@@ -50,6 +50,10 @@ repository). Supported platforms and the profiles used in CI:
 | macOS arm64 (CI) | Apple clang 17 (Xcode 16.4) | `profiles/macos_arm_clang_17_release` |
 | macOS arm64 (local) | installed Apple clang | `profiles/macos_arm_local_release` |
 
+With Visual Studio 2026 run `pixi run conan-config` once (or `conan config install conan-config`): its Conan
+compatibility plugin lets MSVC 195 use ConanCenter's VS 2022 (MSVC 194) binaries, which ConanCenter has instead of 2026
+ones, so the dependencies are downloaded rather than built from source. It replaces the Conan home's compatibility plugin.
+
 Prerequisites:
 
 * a C++20 compiler matching the profile (GCC, MSVC or Xcode),

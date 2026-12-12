@@ -99,6 +99,9 @@ create-package = { cmd = "conan create . --profile:all {{ profile }} --build=mis
 # The same as static libraries with static dependencies (-o nicorelib/*:shared=False), as used by ibexrec
 create-package-static = { cmd = "conan create . --profile:all {{ profile }} --build=missing -o 'nicorelib/*:shared=False'", args = [{ arg = "profile", default = "$NICORELIB_PROFILE" }] }
 clean = "rm -rf ../build-NICoreLib"
+# Conan compatibility plugin (conan-config/): VS 2026 (msvc 195) may use ConanCenter's VS 2022 binaries.
+# Run once per Conan home; it replaces that home's compatibility plugin.
+conan-config = "conan config install conan-config"
 
 # Linux: $ORIGIN runpaths on the shared libraries copied into lib/ (as in CI)
 [target.linux-64.tasks]

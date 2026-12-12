@@ -74,9 +74,16 @@ jobs:
       uses: actions/cache/restore@v5
       with:
         path: ${{ env.CONAN_HOME }}
-        key: conan-core-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**') }}
+        key: conan-core-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**', 'NICoreLib/conan-config/**') }}
         restore-keys: |
           conan-core-${{ matrix.os }}-${{ runner.arch }}-
+
+      # After the cache restore, which would otherwise bring back an older plugin. The compatibility
+      # plugin lets MSVC 195 (VS 2026) use ConanCenter's MSVC 194 binaries (see the file's header).
+    - name: Install Conan configuration
+      working-directory: NICoreLib
+      shell: bash
+      run: pixi run conan-config
 
       # build-core: conan build with BUILD_TESTS=ON, BUILD_PYTHON=OFF (on Linux also the $ORIGIN runpaths)
     - name: Build with Conan
