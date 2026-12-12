@@ -236,8 +236,7 @@ if(BUILD_TESTS)
 endif()
 
 add_subdirectory(modules/ModuleConfig)
-# modules/UnitTests/tModuleConfig needs ReconFramework (imagingsuite/frameworks)
-# modules/ReaderGUI needs QtAddons (imagingsuite/GUI); both are built in imagingsuite
+# modules/UnitTests/tModuleConfig needs ReconFramework (imagingsuite/frameworks) and is built in imagingsuite
 
 add_subdirectory(modules/ReaderConfig)
 if(BUILD_TESTS)
