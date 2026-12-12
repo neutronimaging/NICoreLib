@@ -4,7 +4,9 @@ Changes of NICoreLib releases. Versions come from the git tags (see *Version* in
 before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/neutronimaging/imagingsuite), so
 `v4.5.1` is imagingsuite's tag.
 
-## 4.6.0 — not yet released
+Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
+
+## 4.6.0 — 2026-12-12
 
 First release of NICoreLib as a repository and Conan package of its own. Compared with `core/` in imagingsuite
 4.5.1:
