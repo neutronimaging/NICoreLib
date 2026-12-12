@@ -25,13 +25,13 @@ jobs:
       # Set fail-fast to false to ensure that feedback is delivered for all matrix combinations.
       fail-fast: false
 
-      # 1. <Windows, Release, 2022 MSVC compiler toolchain>
+      # 1. <Windows Server 2025, Release, MSVC 2026 (VS 18) compiler toolchain>, as imagingsuite
       # 2. <Ubuntu 22.04, Release, GCC 11 compiler toolchain>
       # 3. <MacOS 15 with arm64 arch, Release, Apple Clang 17 (Xcode 16.4) compiler toolchain>
       matrix:
         include:
-          - os: windows-2022
-            profile: profiles/windows_msvc_17_release
+          - os: windows-2025
+            profile: profiles/windows_msvc_18_release
             build_root: build-NICoreLib
           - os: ubuntu-22.04
             profile: profiles/linux_gcc_11_release
@@ -64,16 +64,30 @@ jobs:
         locked: true
         cache: true
 
-    - name: Using the builtin GitHub Cache Action for .conan
-      uses: actions/cache@v5
+      # One cache per workflow and runner image; the key changes with the Conan inputs. This job
+      # needs GoogleTest and the static dependencies (create-package-static), the python job
+      # neither, so they must not share a key: an exact key hit is never saved again, so the
+      # cache of whichever job saved first would stay incomplete for the other. restore-keys seeds
+      # a new key from the previous cache of the same runner image.
+    - name: Restore Conan cache
+      id: conan-cache
+      uses: actions/cache/restore@v5
       with:
         path: ${{ env.CONAN_HOME }}
-        key: ${{ runner.os }}-${{ runner.arch }}-conan-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**') }}
-        restore-keys: ${{ runner.os }}-${{ runner.arch }}-conan-
+        key: conan-core-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**', 'NICoreLib/conan-config/**') }}
+        restore-keys: |
+          conan-core-${{ matrix.os }}-${{ runner.arch }}-
 
+      # After the cache restore, which would otherwise bring back an older plugin. The compatibility
+      # plugin lets MSVC 195 (VS 2026) use ConanCenter's MSVC 194 binaries (see the file's header).
+    - name: Install Conan configuration
+      working-directory: NICoreLib
+      shell: bash
+      run: pixi run conan-config
 
       # build-core: conan build with BUILD_TESTS=ON, BUILD_PYTHON=OFF (on Linux also the $ORIGIN runpaths)
     - name: Build with Conan
+      id: build
       working-directory: NICoreLib
       shell: bash
       run: pixi run build-core ${{ matrix.profile }}
@@ -87,15 +101,35 @@ jobs:
       # Conan package nicorelib/<version> (libraries + headers) and test_package, which builds a
       # consumer against it and links every component (nicorelib::kipl, ...)
     - name: Create Conan package
+      id: package
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       working-directory: NICoreLib
       shell: bash
       run: pixi run create-package ${{ matrix.profile }}
 
       # Static libraries with static dependencies (as consumed by ibexrec), also with test_package
     - name: Create static Conan package
+      id: package-static
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       working-directory: NICoreLib
       shell: bash
       run: pixi run create-package-static ${{ matrix.profile }}
+
+      # Saved only when every step that builds dependencies succeeded (a partial cache under the
+      # final key would never be updated), also when the unit tests failed; package build and
+      # source folders are removed first to keep the cache small.
+    - name: Clean Conan package build folders
+      if: ${{ !cancelled() && steps.conan-cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && steps.package.outcome == 'success' && steps.package-static.outcome == 'success' }}
+      working-directory: NICoreLib
+      shell: bash
+      run: pixi run conan cache clean "*"
+
+    - name: Save Conan cache
+      if: ${{ !cancelled() && steps.conan-cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' && steps.package.outcome == 'success' && steps.package-static.outcome == 'success' }}
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ env.CONAN_HOME }}
+        key: ${{ steps.conan-cache.outputs.cache-primary-key }}
 
     - name: Archive test results
       if: ${{ failure() && steps.tests.outcome == 'failure' }}

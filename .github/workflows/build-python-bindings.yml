@@ -26,14 +26,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-22.04, macos-15]
+        os: [windows-2025, ubuntu-22.04, macos-15]
         python:
           - { version: '3.11', env: py311 }
           - { version: '3.12', env: py312 }
           - { version: '3.13', env: py313 }
         include:
-          - os: windows-2022
-            profile: profiles/windows_msvc_17_release
+          - os: windows-2025
+            profile: profiles/windows_msvc_18_release
             module_dir: build-NICoreLib/bin/Release
           - os: ubuntu-22.04
             profile: profiles/linux_gcc_11_release
@@ -64,20 +64,48 @@ jobs:
         locked: true
         cache: true
 
-    - name: Using the builtin GitHub Cache Action for .conan
-      uses: actions/cache@v5
+      # One cache per workflow and runner image (see build-core.yml); the Python versions share it
+      # (same Conan packages). A new key is seeded from this workflow's previous cache or, failing
+      # that, from build-core's, which holds the same shared dependencies.
+    - name: Restore Conan cache
+      id: conan-cache
+      uses: actions/cache/restore@v5
       with:
         path: ${{ env.CONAN_HOME }}
-        key: ${{ runner.os }}-${{ runner.arch }}-conan-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**') }}
-        restore-keys: ${{ runner.os }}-${{ runner.arch }}-conan-
+        key: conan-python-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('NICoreLib/conanfile.py', 'NICoreLib/profiles/**', 'NICoreLib/conan-config/**') }}
+        restore-keys: |
+          conan-python-${{ matrix.os }}-${{ runner.arch }}-
+          conan-core-${{ matrix.os }}-${{ runner.arch }}-
 
+      # After the cache restore, which would otherwise bring back an older plugin. The compatibility
+      # plugin lets MSVC 195 (VS 2026) use ConanCenter's MSVC 194 binaries (see the file's header).
+    - name: Install Conan configuration
+      working-directory: NICoreLib
+      shell: bash
+      run: pixi run -e ${{ matrix.python.env }} conan-config
 
       # build-python: conan build with BUILD_PYTHON=ON, BUILD_TESTS=OFF for this environment's
       # Python; on Linux it also sets $ORIGIN runpaths (patchelf from pixi)
     - name: Build with Conan
+      id: build
       working-directory: NICoreLib
       shell: bash
       run: pixi run -e ${{ matrix.python.env }} build-python ${{ matrix.profile }}
+
+      # Saved right after the build, also when pytest fails. The three Python versions save the
+      # same key; the first to finish stores it, the others skip with a warning.
+    - name: Clean Conan package build folders
+      if: ${{ !cancelled() && steps.conan-cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
+      working-directory: NICoreLib
+      shell: bash
+      run: pixi run -e ${{ matrix.python.env }} conan cache clean "*"
+
+    - name: Save Conan cache
+      if: ${{ !cancelled() && steps.conan-cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ env.CONAN_HOME }}
+        key: ${{ steps.conan-cache.outputs.cache-primary-key }}
 
       # NICORELIB_MODULE_PATH and NICORELIB_TESTDATA come from pixi.toml (../build-NICoreLib, ../TestData)
     - name: Test python bindings

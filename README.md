@@ -45,14 +45,19 @@ repository). Supported platforms and the profiles used in CI:
 | Platform | Compiler | Profile |
 |---|---|---|
 | Linux x86_64 (Ubuntu 22.04) | GCC 11 | `profiles/linux_gcc_11_release` |
-| Windows x86_64 | MSVC 2022 | `profiles/windows_msvc_17_release` |
+| Windows x86_64 (CI, `windows-2025`) | MSVC 2026 (VS 18) | `profiles/windows_msvc_18_release` |
+| Windows x86_64 (local) | MSVC 2022 (VS 17) | `profiles/windows_msvc_17_release` |
 | macOS arm64 (CI) | Apple clang 17 (Xcode 16.4) | `profiles/macos_arm_clang_17_release` |
 | macOS arm64 (local) | installed Apple clang | `profiles/macos_arm_local_release` |
+
+With Visual Studio 2026 run `pixi run conan-config` once (or `conan config install conan-config`): its Conan
+compatibility plugin lets MSVC 195 use ConanCenter's VS 2022 (MSVC 194) binaries, which ConanCenter has instead of 2026
+ones, so the dependencies are downloaded rather than built from source. It replaces the Conan home's compatibility plugin.
 
 Prerequisites:
 
 * a C++20 compiler matching the profile (GCC, MSVC or Xcode),
-* [pixi](https://pixi.sh) (recommended), or Python with Conan ≥ 2.33, CMake 3.30–4.4 and Ninja,
+* [pixi](https://pixi.sh) (recommended), or Python with Conan ≥ 2.33, CMake ≥ 3.30 (≥ 4.2 for VS 2026) and Ninja,
 * for the unit tests:
   [TestData](https://github.com/neutronimaging/TestData) cloned next to this repository:
 
