@@ -25,7 +25,7 @@ platforms = ["osx-arm64", "linux-64", "win-64"]
 python = ">=3.11,<3.14"
 numpy = ">=1.26,<3"
 pytest = ">=8"
-cmake = ">=3.28,<4.5"   # 4.5.1 breaks the fftw 3.3.10 recipe build (bench links before libfftw3l)
+cmake = ">=3.28,<5"     # >= 4.2 is needed for VS 2026 ("Visual Studio 18 2026" generator); fftw 3.3.10 builds with 4.5.1
 ninja = ">=1.11"
 
 # Conan from PyPI: conda-forge lags behind (2.32), and an older Conan than a system Conan sharing
