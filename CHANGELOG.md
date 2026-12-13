@@ -6,6 +6,15 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+### Fixes
+
+- `gradientGuidedThreshold::setDataThreshold`: the `T0` and `std::set<T0>` overloads did not compile; the
+  `T0 *, size_t` overload copied `N` (the image dimension) values instead of `Nelements`. The single-value overload
+  now replaces the thresholds with that value, like the other overloads. `gradientguidedthreshold.h` includes `<set>`,
+  `<map>` and `<string>`, the `.hpp` `<algorithm>`.
+
 ## 4.6.0 — 2026-12-12
 
 First release of NICoreLib as a repository and Conan package of its own. Compared with `core/` in imagingsuite
