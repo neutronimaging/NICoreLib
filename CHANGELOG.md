@@ -6,14 +6,20 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
-## Unreleased
+## 4.6.1 — 2026-12-13
+
+Same library code as imagingsuite's frozen `core/` (neutronimaging/imagingsuite#866).
 
 ### Fixes
 
 - `gradientGuidedThreshold::setDataThreshold`: the `T0` and `std::set<T0>` overloads did not compile; the
   `T0 *, size_t` overload copied `N` (the image dimension) values instead of `Nelements`. The single-value overload
   now replaces the thresholds with that value, like the other overloads. `gradientguidedthreshold.h` includes `<set>`,
-  `<map>` and `<string>`, the `.hpp` `<algorithm>`.
+  `<map>` and `<string>`, the `.hpp` `<algorithm>`. New unit test `testGradientGuidedThresholdSetters` (#16).
+
+### Maintenance
+
+- Removed two macOS `.DS_Store` files added by mistake in #16; `.gitignore` ignores them (#18).
 
 ## 4.6.0 — 2026-12-12
 
@@ -25,7 +31,7 @@ First release of NICoreLib as a repository and Conan package of its own. Compare
 - Root Conan recipe and CMake build: package `nicorelib` with one Conan component and CMake target per library
   (`nicorelib::kipl`, …) and `nicorelib::nicorelib` for all; version from the git tags; `test_package` (#1).
 - Conan option `shared=False`: static libraries with static dependencies (#2).
-- Options `with_tests` (GoogleTest unit tests) and `with_python` (pybind11 modules `imgalg`, `advfilters`).
+- Options `with_tests` (GoogleTest unit tests) and `with_python` (pybind11 modules `imgalg`, `advfilters`, `imgio`; `imgio` added to this list in 4.6.1).
 - Profiles for Linux (gcc 11), macOS arm64 (Apple clang) and Windows (VS 2022 `windows_msvc_17_release`, VS 2026
   `windows_msvc_18_release`); pixi tasks for building, testing and packaging.
 - GitHub Actions for the libraries (shared and static packages) and the python modules on Linux, macOS and Windows
