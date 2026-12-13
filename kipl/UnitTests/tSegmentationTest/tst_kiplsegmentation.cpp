@@ -1,6 +1,7 @@
 // GoogleTest version of the former Qt Test program (same test names and checks).
 #include <nicore_test.h>
 
+#include <set>
 #include <sstream>
 #include <vector>
 #include <base/timage.h>
@@ -9,6 +10,9 @@
 #include <segmentation/gradientguidedthreshold.h>
 #include <strings/filenames.h>
 #include <io/io_csv.h>
+
+// Instantiate every member of gradientGuidedThreshold so that members no test calls still have to compile.
+template class kipl::segmentation::gradientGuidedThreshold<float,float,2>;
 
 // Fixture: Qt Test built one object for all test functions; GoogleTest builds the fixture (and runs its
 // constructor) for every test.
@@ -128,6 +132,51 @@ TEST_F(kiplSegmentationTest, testGradientGuidedThreshold)
     ASSERT_TRUE(img.Size(1)==res.Size(1)) << "y-size error";
 
     kipl::io::WriteTIFF(res,"gradientseg.tif");
+}
+
+TEST_F(kiplSegmentationTest, testGradientGuidedThresholdSetters)
+{
+    std::vector<size_t> dims={100,100};
+    kipl::base::TImage<float,2> img(dims);
+
+    std::string fname = dataPath + "2D/tiff/multi_class_smooth.tif";
+    kipl::strings::filenames::CheckPathSlashes(fname,false);
+    kipl::io::ReadTIFF(img,fname);
+
+    auto segment = [&img](kipl::segmentation::gradientGuidedThreshold<float,float,2> & gs) {
+        kipl::base::TImage<float,2> res(img.dims());
+        gs(img,res);
+        return std::vector<float>(res.GetDataPtr(),res.GetDataPtr()+res.Size());
+    };
+
+    // Reference: the std::vector overload (unsorted input, it sorts)
+    kipl::segmentation::gradientGuidedThreshold<float,float,2> gsVector;
+    gsVector.setDataThreshold(std::vector<float>{150.0f,80.0f,200.0f});
+    const std::vector<float> ref3 = segment(gsVector);
+
+    // Pointer overload with three values: used to copy N (the image dimension, 2) values instead of Nelements
+    kipl::segmentation::gradientGuidedThreshold<float,float,2> gsPointer;
+    float th[3]={200.0f,80.0f,150.0f};
+    gsPointer.setDataThreshold(th,3);
+    EXPECT_EQ(segment(gsPointer), ref3) << "pointer overload";
+
+    // std::set overload: did not compile
+    kipl::segmentation::gradientGuidedThreshold<float,float,2> gsSet;
+    gsSet.setDataThreshold(std::set<float>{80.0f,150.0f,200.0f});
+    EXPECT_EQ(segment(gsSet), ref3) << "std::set overload";
+
+    // The thresholds matter: two of the three give a different segmentation
+    kipl::segmentation::gradientGuidedThreshold<float,float,2> gsTwo;
+    gsTwo.setDataThreshold(std::vector<float>{80.0f,150.0f});
+    EXPECT_NE(segment(gsTwo), ref3) << "two thresholds must differ from three";
+
+    // Single-value overload: did not compile; it replaces the thresholds with this one value
+    kipl::segmentation::gradientGuidedThreshold<float,float,2> gsSingleRef;
+    gsSingleRef.setDataThreshold(std::vector<float>{100.0f});
+    kipl::segmentation::gradientGuidedThreshold<float,float,2> gsSingle;
+    gsSingle.setDataThreshold(std::vector<float>{80.0f,150.0f});
+    gsSingle.setDataThreshold(100.0f);
+    EXPECT_EQ(segment(gsSingle), segment(gsSingleRef)) << "single-value overload";
 }
 
 TEST_F(kiplSegmentationTest, testCmpType)
