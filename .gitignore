@@ -1,3 +1,6 @@
 .pixi/
 CMakeUserPresets.json
 test_package/build/
+
+# macOS Finder metadata
+.DS_Store
