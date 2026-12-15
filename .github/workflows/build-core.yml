@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       upload:
-        description: 'Upload the Conan packages to Cloudsmith (nicorelib-dev; a tag run uploads to nicorelib)'
+        description: 'Upload the Conan packages to Cloudsmith (nicorelib-devel; a tag run uploads to nicorelib-release)'
         type: boolean
         default: false
   pull_request:
@@ -144,7 +144,7 @@ jobs:
         key: ${{ steps.conan-cache.outputs.cache-primary-key }}
 
       # Conan remote (roadmap #D1): Cloudsmith workspace neutronimaging, open-source repositories
-      # nicorelib (tags v*, kept) and nicorelib-dev (master, cleaned up by a retention rule). Only after
+      # nicorelib-release (tags v*, kept) and nicorelib-devel (master, cleaned up by a retention rule). Only after
       # the tests and both packages passed; never for pull requests. OIDC: service account nicorelib-ci,
       # provider github-actions (claim repository = neutronimaging/NICoreLib); no stored key.
     - name: Choose Conan upload target
@@ -152,7 +152,7 @@ jobs:
       if: ${{ !cancelled() && steps.tests.outcome == 'success' && steps.package.outcome == 'success' && steps.package-static.outcome == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/master') || inputs.upload) }}
       shell: bash
       run: |
-        if [[ "$GITHUB_REF" == refs/tags/v* ]]; then repo=nicorelib; else repo=nicorelib-dev; fi
+        if [[ "$GITHUB_REF" == refs/tags/v* ]]; then repo=nicorelib-release; else repo=nicorelib-devel; fi
         echo "repo=$repo" >> "$GITHUB_OUTPUT"
         echo "Upload target: $repo"
 
