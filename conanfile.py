@@ -72,8 +72,13 @@ class NICoreLibRecipe(ConanFile):
             else:
                 self.version = f"{major}.{minor}.{patch + 1}-dev.{distance}+g{commit}"
             return
+        cmakelists = os.path.join(self.recipe_folder, "CMakeLists.txt")
+        if not os.path.isfile(cmakelists):
+            # The recipe alone, without its sources (e.g. a Conan server reading the metadata of an
+            # uploaded recipe, as Cloudsmith does): the version comes from the package reference.
+            return
         self.output.warning(f"No git version tag found ('{describe.strip()}'), using CMakeLists.txt")
-        text = load(self, os.path.join(self.recipe_folder, "CMakeLists.txt"))
+        text = load(self, cmakelists)
         self.version = re.search(r"project\(NICoreLib VERSION ([0-9.]+)", text).group(1)
 
     def config_options(self):

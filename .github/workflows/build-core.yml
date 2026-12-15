@@ -53,6 +53,12 @@ jobs:
             build_root: build-NICoreLib/Release
 
     steps:
+      # Keep LF line endings on Windows: the exported recipe and sources must be byte-identical on all
+      # platforms, or the Windows job uploads a different recipe revision of the same version.
+    - name: No line-ending conversion
+      shell: bash
+      run: git config --global core.autocrlf false
+
     - name: Checkout NICoreLib source code
       uses: actions/checkout@v6
       with:
