@@ -6,6 +6,14 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+### Build and packaging
+
+* CI uploads the Conan packages to Cloudsmith: tags `v*` to `neutronimaging/nicorelib-release`, `master` to
+  `neutronimaging/nicorelib-devel` (shared and static, three platforms, with the OpenBLAS and armadillo binaries built
+  with NICoreLib's options). No library change.
+
 ## 4.6.1 — 2026-12-13
 
 Same library code as imagingsuite's frozen `core/` (neutronimaging/imagingsuite#866).

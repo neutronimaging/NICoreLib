@@ -10,12 +10,24 @@ env:
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Upload the Conan packages to Cloudsmith (nicorelib-devel; a tag run uploads to nicorelib-release)'
+        type: boolean
+        default: false
   pull_request:
     branches:
       - 'master'
   push:
     branches:
       - 'master'
+    tags:
+      - 'v*'
+
+# id-token: GitHub's OIDC token, exchanged for a short-lived Cloudsmith token by the upload steps
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   build:
@@ -41,6 +53,12 @@ jobs:
             build_root: build-NICoreLib/Release
 
     steps:
+      # Keep LF line endings on Windows: the exported recipe and sources must be byte-identical on all
+      # platforms, or the Windows job uploads a different recipe revision of the same version.
+    - name: No line-ending conversion
+      shell: bash
+      run: git config --global core.autocrlf false
+
     - name: Checkout NICoreLib source code
       uses: actions/checkout@v6
       with:
@@ -130,6 +148,39 @@ jobs:
       with:
         path: ${{ env.CONAN_HOME }}
         key: ${{ steps.conan-cache.outputs.cache-primary-key }}
+
+      # Conan remote (roadmap #D1): Cloudsmith workspace neutronimaging, open-source repositories
+      # nicorelib-release (tags v*, kept) and nicorelib-devel (master, cleaned up by a retention rule). Only after
+      # the tests and both packages passed; never for pull requests. OIDC: service account nicorelib-ci,
+      # provider github-actions (claim repository = neutronimaging/NICoreLib); no stored key.
+    - name: Choose Conan upload target
+      id: upload-target
+      if: ${{ !cancelled() && steps.tests.outcome == 'success' && steps.package.outcome == 'success' && steps.package-static.outcome == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/master') || inputs.upload) }}
+      shell: bash
+      run: |
+        if [[ "$GITHUB_REF" == refs/tags/v* ]]; then repo=nicorelib-release; else repo=nicorelib-devel; fi
+        echo "repo=$repo" >> "$GITHUB_OUTPUT"
+        echo "Upload target: $repo"
+
+    - name: Cloudsmith token (OIDC)
+      if: ${{ steps.upload-target.outcome == 'success' }}
+      uses: cloudsmith-io/cloudsmith-cli-action@v3
+      with:
+        oidc-namespace: neutronimaging
+        oidc-service-slug: nicorelib-ci
+        export-auth-token: 'true'
+
+    - name: Upload Conan packages
+      if: ${{ steps.upload-target.outcome == 'success' }}
+      working-directory: NICoreLib
+      shell: bash
+      env:
+        REPO: ${{ steps.upload-target.outputs.repo }}
+      run: |
+        pixi run conan remote add --force cloudsmith "https://conan.cloudsmith.io/neutronimaging/$REPO/"
+        pixi run conan remote login cloudsmith "$CLOUDSMITH_USERNAME" -p "$CLOUDSMITH_API_KEY"
+        pixi run python tools/conan_upload.py ${{ matrix.profile }} cloudsmith
+        pixi run conan remote remove cloudsmith
 
     - name: Archive test results
       if: ${{ failure() && steps.tests.outcome == 'failure' }}
