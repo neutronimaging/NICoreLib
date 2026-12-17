@@ -157,12 +157,14 @@ projects:
 
 | Remote | Contents |
 |---|---|
-| `https://conan.cloudsmith.io/neutronimaging/nicorelib-release/` | releases (tags `v*`), kept |
+| `https://conan.cloudsmith.io/neutronimaging/nicorelib-release/` | releases (tags `v*`) and the dependency binaries ConanCenter lacks, kept |
 | `https://conan.cloudsmith.io/neutronimaging/nicorelib-devel/` | development versions from `master` (`X.Y.Z-dev.N+g<commit>`), removed after a while |
 
 Each upload has the shared and the static package for the three CI profiles (`profiles/linux_gcc_11_release`,
-`macos_arm_clang_17_release`, `windows_msvc_18_release`), and the OpenBLAS and armadillo binaries built with
-NICoreLib's options, which ConanCenter does not have; the other dependencies come from ConanCenter.
+`macos_arm_clang_17_release`, `windows_msvc_18_release`). The dependency binaries of these profiles that ConanCenter
+does not have are checked on every upload and go to `nicorelib-release` (for example OpenBLAS and armadillo, built with
+NICoreLib's options, and on macOS libxml2); the other dependencies come from ConanCenter. Add `nicorelib-release`
+also when you use development versions.
 
 ```bash
 conan remote add nicorelib-release https://conan.cloudsmith.io/neutronimaging/nicorelib-release/

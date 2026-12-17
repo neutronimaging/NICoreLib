@@ -158,9 +158,11 @@ jobs:
       if: ${{ !cancelled() && steps.tests.outcome == 'success' && steps.package.outcome == 'success' && steps.package-static.outcome == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/master') || inputs.upload) }}
       shell: bash
       run: |
+        # nicorelib dev versions go to nicorelib-devel (retention), releases to nicorelib-release.
+        # Dependency binaries ConanCenter lacks always go to nicorelib-release (no retention).
         if [[ "$GITHUB_REF" == refs/tags/v* ]]; then repo=nicorelib-release; else repo=nicorelib-devel; fi
         echo "repo=$repo" >> "$GITHUB_OUTPUT"
-        echo "Upload target: $repo"
+        echo "Upload target: nicorelib -> $repo, dependencies -> nicorelib-release"
 
     - name: Cloudsmith token (OIDC)
       if: ${{ steps.upload-target.outcome == 'success' }}
@@ -178,9 +180,12 @@ jobs:
         REPO: ${{ steps.upload-target.outputs.repo }}
       run: |
         pixi run conan remote add --force cloudsmith "https://conan.cloudsmith.io/neutronimaging/$REPO/"
+        pixi run conan remote add --force cloudsmith-deps "https://conan.cloudsmith.io/neutronimaging/nicorelib-release/"
         pixi run conan remote login cloudsmith "$CLOUDSMITH_USERNAME" -p "$CLOUDSMITH_API_KEY"
-        pixi run python tools/conan_upload.py ${{ matrix.profile }} cloudsmith
+        pixi run conan remote login cloudsmith-deps "$CLOUDSMITH_USERNAME" -p "$CLOUDSMITH_API_KEY"
+        pixi run python tools/conan_upload.py ${{ matrix.profile }} cloudsmith cloudsmith-deps
         pixi run conan remote remove cloudsmith
+        pixi run conan remote remove cloudsmith-deps
 
     - name: Archive test results
       if: ${{ failure() && steps.tests.outcome == 'failure' }}
