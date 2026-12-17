@@ -11,8 +11,9 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
 ### Build and packaging
 
 * CI uploads the Conan packages to Cloudsmith: tags `v*` to `neutronimaging/nicorelib-release`, `master` to
-  `neutronimaging/nicorelib-devel` (shared and static, three platforms, with the OpenBLAS and armadillo binaries built
-  with NICoreLib's options). No library change.
+  `neutronimaging/nicorelib-devel` (shared and static, three platforms). The dependency binaries ConanCenter lacks
+  for these profiles (checked on every upload by `tools/conan_upload.py`) always go to `nicorelib-release`.
+  No library change.
 
 ## 4.6.1 — 2026-12-13
 
