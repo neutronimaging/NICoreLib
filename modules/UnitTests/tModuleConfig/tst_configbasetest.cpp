@@ -1,54 +1,33 @@
 //<LICENSE>
+// GoogleTest version of the former Qt Test program (same test names). Tests ConfigBase through DummyConfig only;
+// until 2026-12 three tests used ReconConfig from imagingsuite's ReconFramework (its cases belong in tReconConfig).
+#include <nicore_test.h>
 
-#include <QString>
-#include <QtTest>
-#include <QDebug>
-#include <QDir>
+#include <iostream>
+#include <list>
+#include <string>
+#include <vector>
 
 #include <ModuleException.h>
-#include <ReconConfig.h>
 #include <modulelibnamemanager.h>
 #include <strings/filenames.h>
 #include "dummyconfig.h"
 
-class ConfigBaseTest : public QObject
-{
-    Q_OBJECT
-
-public:
-    ConfigBaseTest();
-
-private Q_SLOTS:
-    void testConstructor();
-    void testCopyConstructor();
-    void testAssignment();
-    void testConfigChanged();
-    void testEvalArg();
-    void testGetCommandLinePars();
-    void testLibNameManagerMac();
-    void testLibNameManagerWindows();
-    void testLibNameManagerLinux();
-};
-
-ConfigBaseTest::ConfigBaseTest()
-{
-}
-
-void ConfigBaseTest::testConstructor()
+TEST(ConfigBaseTest, testConstructor)
 {
     DummyConfig config;
 
-    QCOMPARE(config.m_sName,"DummyConfig");
-    QCOMPARE(config.m_sApplicationPath,"");
-    QCOMPARE(config.UserInformation.sSample,"Unknown item");
-    QCOMPARE(config.UserInformation.sComment,"No comment");
-    QCOMPARE(config.UserInformation.sVersion,"0");
-    QCOMPARE(config.UserInformation.sOperator,"Anders Kaestner");
-    QCOMPARE(config.UserInformation.sInstrument,"ICON");
-    QCOMPARE(config.UserInformation.sProjectNumber,"P11001");
+    NICORE_COMPARE(config.m_sName, "DummyConfig");
+    NICORE_COMPARE(config.m_sApplicationPath, "");
+    NICORE_COMPARE(config.UserInformation.sSample, "Unknown item");
+    NICORE_COMPARE(config.UserInformation.sComment, "No comment");
+    NICORE_COMPARE(config.UserInformation.sVersion, "0");
+    NICORE_COMPARE(config.UserInformation.sOperator, "Anders Kaestner");
+    NICORE_COMPARE(config.UserInformation.sInstrument, "ICON");
+    NICORE_COMPARE(config.UserInformation.sProjectNumber, "P11001");
 }
 
-void ConfigBaseTest::testCopyConstructor()
+TEST(ConfigBaseTest, testCopyConstructor)
 {
     DummyConfig config;
 
@@ -63,17 +42,17 @@ void ConfigBaseTest::testCopyConstructor()
 
     auto c2(config);
 
-    QCOMPARE(c2.m_sName,"NewConfig");
-    QCOMPARE(c2.m_sApplicationPath,"/home/sweet/home");
-    QCOMPARE(c2.UserInformation.sSample,"Known item");
-    QCOMPARE(c2.UserInformation.sComment,"A good comment");
-    QCOMPARE(c2.UserInformation.sVersion,"1.0");
-    QCOMPARE(c2.UserInformation.sOperator,"Pelle Jons");
-    QCOMPARE(c2.UserInformation.sInstrument,"NEUTRA");
-    QCOMPARE(c2.UserInformation.sProjectNumber,"P2020001");
+    NICORE_COMPARE(c2.m_sName, "NewConfig");
+    NICORE_COMPARE(c2.m_sApplicationPath, "/home/sweet/home");
+    NICORE_COMPARE(c2.UserInformation.sSample, "Known item");
+    NICORE_COMPARE(c2.UserInformation.sComment, "A good comment");
+    NICORE_COMPARE(c2.UserInformation.sVersion, "1.0");
+    NICORE_COMPARE(c2.UserInformation.sOperator, "Pelle Jons");
+    NICORE_COMPARE(c2.UserInformation.sInstrument, "NEUTRA");
+    NICORE_COMPARE(c2.UserInformation.sProjectNumber, "P2020001");
 }
 
-void ConfigBaseTest::testAssignment()
+TEST(ConfigBaseTest, testAssignment)
 {
     DummyConfig config;
 
@@ -90,46 +69,44 @@ void ConfigBaseTest::testAssignment()
 
     c2 = config;
 
-    QCOMPARE(c2.m_sName,"NewConfig");
-    QCOMPARE(c2.m_sApplicationPath,"/home/sweet/home");
-    QCOMPARE(c2.UserInformation.sSample,"Known item");
-    QCOMPARE(c2.UserInformation.sComment,"A good comment");
-    QCOMPARE(c2.UserInformation.sVersion,"1.0");
-    QCOMPARE(c2.UserInformation.sOperator,"Pelle Jons");
-    QCOMPARE(c2.UserInformation.sInstrument,"NEUTRA");
-    QCOMPARE(c2.UserInformation.sProjectNumber,"P2020001");
+    NICORE_COMPARE(c2.m_sName, "NewConfig");
+    NICORE_COMPARE(c2.m_sApplicationPath, "/home/sweet/home");
+    NICORE_COMPARE(c2.UserInformation.sSample, "Known item");
+    NICORE_COMPARE(c2.UserInformation.sComment, "A good comment");
+    NICORE_COMPARE(c2.UserInformation.sVersion, "1.0");
+    NICORE_COMPARE(c2.UserInformation.sOperator, "Pelle Jons");
+    NICORE_COMPARE(c2.UserInformation.sInstrument, "NEUTRA");
+    NICORE_COMPARE(c2.UserInformation.sProjectNumber, "P2020001");
 }
 
-void ConfigBaseTest::testConfigChanged()
+TEST(ConfigBaseTest, testConfigChanged)
 {
-        //DummyConfig a(""),b("");
-        ReconConfig a(""),b("");
+        DummyConfig a(""),b("");
         std::list<std::string> freelist;
-        qDebug()<<"start";
+        std::cout << "start" << std::endl;
 
-        QVERIFY2(a.ConfigChanged(b,freelist) == false, "Same config failed");
+        ASSERT_TRUE(a.ConfigChanged(b,freelist) == false) << "Same config failed";
 
         b.ProjectionInfo.fCenter=1234.0f;
-        QVERIFY2(a.ConfigChanged(b,freelist) == true , "One parameter changed failed");
+        ASSERT_TRUE(a.ConfigChanged(b,freelist) == true) << "One parameter changed failed";
 
         freelist.push_back("center");
-        QVERIFY2(a.ConfigChanged(b,freelist) == false, "One parameter in the free list changed");
+        ASSERT_TRUE(a.ConfigChanged(b,freelist) == false) << "One parameter in the free list changed";
 
         freelist.push_back("correcttilt");
-        QVERIFY2(a.ConfigChanged(b,freelist) == false, "Two parameters in the free list one changed");
+        ASSERT_TRUE(a.ConfigChanged(b,freelist) == false) << "Two parameters in the free list one changed";
 
         b.ProjectionInfo.bCorrectTilt=true;
-        QVERIFY2(a.ConfigChanged(b,freelist) == false, "Two parameters in the free list both changed");
+        ASSERT_TRUE(a.ConfigChanged(b,freelist) == false) << "Two parameters in the free list both changed";
 
         b.ProjectionInfo.dose_roi[2]=1234;
-        QVERIFY2(a.ConfigChanged(b,freelist) == true , "Two parameters in the free list, three changed");
+        ASSERT_TRUE(a.ConfigChanged(b,freelist) == true) << "Two parameters in the free list, three changed";
 
-        ReconConfig c(""),d("");
-        // DummyConfig c(""),d("");
-        QVERIFY2(c.ConfigChanged(d,freelist) == false , "Two parameters in the free list, same config");
+        DummyConfig c(""),d("");
+        ASSERT_TRUE(c.ConfigChanged(d,freelist) == false) << "Two parameters in the free list, same config";
 }
 
-void ConfigBaseTest::testEvalArg()
+TEST(ConfigBaseTest, testEvalArg)
 {
     std::string arg;
     std::string group;
@@ -137,46 +114,44 @@ void ConfigBaseTest::testEvalArg()
     std::string value;
 
     arg="userinformation:sample=mouse";
-    ReconConfig config("");
-    // DummyConfig config("");
+    DummyConfig config("");
 
     config.EvalArg(arg, group, var, value);
 
-    QVERIFY2(group=="userinformation","Extract group");
-    QVERIFY2(var=="sample",var.c_str());
-    QVERIFY2(value=="mouse",value.c_str());
+    ASSERT_TRUE(group=="userinformation") << "Extract group";
+    ASSERT_TRUE(var=="sample") << var.c_str();
+    ASSERT_TRUE(value=="mouse") << value.c_str();
 
     // Provoke no value
     arg="userinformation:sample";
     group.clear(); var.clear(); value.clear();
-    QVERIFY_THROWS_EXCEPTION(ModuleException, config.EvalArg(arg,group,var,value));
+    ASSERT_THROW(config.EvalArg(arg,group,var,value), ModuleException);
 
     arg="userinformationsample";
     group.clear(); var.clear(); value.clear();
-    QVERIFY_THROWS_EXCEPTION(ModuleException, config.EvalArg(arg,group,var,value));
+    ASSERT_THROW(config.EvalArg(arg,group,var,value), ModuleException);
 
     arg="projections:roi=40 40 50 50";
     config.EvalArg(arg, group, var, value);
 
-    QVERIFY2(group=="projections","Extract group");
-    QVERIFY2(var=="roi",var.c_str());
-    QVERIFY2(value=="40 40 50 50",value.c_str());
+    ASSERT_TRUE(group=="projections") << "Extract group";
+    ASSERT_TRUE(var=="roi") << var.c_str();
+    ASSERT_TRUE(value=="40 40 50 50") << value.c_str();
 
     arg="\"projections:roi=10 20 40 60\"";
     config.EvalArg(arg, group, var, value);
-    QVERIFY2(group=="projections","Extract group");
-    QVERIFY2(var=="roi",var.c_str());
-    QVERIFY2(value=="10 20 40 60",value.c_str());
+    ASSERT_TRUE(group=="projections") << "Extract group";
+    ASSERT_TRUE(var=="roi") << var.c_str();
+    ASSERT_TRUE(value=="10 20 40 60") << value.c_str();
 
     arg="'projections:roi=1 2 4 6'";
     config.EvalArg(arg, group, var, value);
-    QVERIFY2(group=="projections","Extract group");
-    QVERIFY2(var=="roi",var.c_str());
-    QVERIFY2(value=="1 2 4 6",value.c_str());
-
+    ASSERT_TRUE(group=="projections") << "Extract group";
+    ASSERT_TRUE(var=="roi") << var.c_str();
+    ASSERT_TRUE(value=="1 2 4 6") << value.c_str();
 }
 
-void ConfigBaseTest::testGetCommandLinePars()
+TEST(ConfigBaseTest, testGetCommandLinePars)
 {
     std::vector<std::string> args;
 
@@ -186,15 +161,16 @@ void ConfigBaseTest::testGetCommandLinePars()
     args.push_back("userinformation:sample=mouse");
     args.push_back("projections:center=100.45");
 
-
-    ReconConfig config("");
-
-    // DummyConfig config("");
+    DummyConfig config("");
 
     config.GetCommandLinePars(args);
+
+    // ConfigBase::ParseArgv handles userinformation, DummyConfig::ParseArgv projections; the -f file is not read
+    NICORE_COMPARE(config.UserInformation.sSample, "mouse");
+    NICORE_COMPARE(config.ProjectionInfo.fCenter, 100.45f);
 }
 
-void ConfigBaseTest::testLibNameManagerMac()
+TEST(ConfigBaseTest, testLibNameManagerMac)
 {
     std::string appPath     = "/Users/kaestner/git/deployed/MuhRec.app/Contents/MacOS/";
     std::string category    = "BackProjectors";
@@ -210,18 +186,18 @@ void ConfigBaseTest::testLibNameManagerMac()
     ModuleLibNameManager mlnm_std(appPath,false,category);
 
     std::string name=mlnm_std.stripLibName(modulePathStd1,kipl::base::OSMacOS);
-    QCOMPARE(name,std::string("StdBackProjectors"));
+    NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
     name=mlnm_std.stripLibName(modulePathStd2,kipl::base::OSMacOS);
-    QCOMPARE(name,std::string("StdBackProjectors"));
+    NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
     name = mlnm_std.generateLibName("StdBackProjectors", kipl::base::OSMacOS);
-    QCOMPARE(name,modulePathStd1);
+    NICORE_COMPARE(name, modulePathStd1);
     
 
     // Test plugins outside the app bundle
-    QCOMPARE(mlnm_std.stripLibName(modulePathExt,kipl::base::OSMacOS),modulePathExt);
-    QCOMPARE(mlnm_std.generateLibName(modulePathExt,kipl::base::OSMacOS),modulePathExt);
+    NICORE_COMPARE(mlnm_std.stripLibName(modulePathExt,kipl::base::OSMacOS), modulePathExt);
+    NICORE_COMPARE(mlnm_std.generateLibName(modulePathExt,kipl::base::OSMacOS), modulePathExt);
     }
 
     //
@@ -233,25 +209,75 @@ void ConfigBaseTest::testLibNameManagerMac()
         ModuleLibNameManager mlnm_plugins(appPath,true,category);
 
         std::string name=mlnm_plugins.stripLibName(modulePathPlugins1,kipl::base::OSMacOS);
-        QCOMPARE(name,std::string("StdBackProjectors"));
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
         name=mlnm_plugins.stripLibName(modulePathPlugins2,kipl::base::OSMacOS);
-        QCOMPARE(name,std::string("StdBackProjectors"));
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
         name = mlnm_plugins.generateLibName("StdBackProjectors", kipl::base::OSMacOS);
-        QCOMPARE(name,modulePathPlugins1);
+        NICORE_COMPARE(name, modulePathPlugins1);
         
 
         // Test plugins outside the app bundle
-        QCOMPARE(mlnm_plugins.stripLibName(modulePathExt,kipl::base::OSMacOS),modulePathExt);
-        QCOMPARE(mlnm_plugins.generateLibName(modulePathExt,kipl::base::OSMacOS),modulePathExt);
+        NICORE_COMPARE(mlnm_plugins.stripLibName(modulePathExt,kipl::base::OSMacOS), modulePathExt);
+        NICORE_COMPARE(mlnm_plugins.generateLibName(modulePathExt,kipl::base::OSMacOS), modulePathExt);
 
         std::string path = mlnm_plugins.generateLibPath(kipl::base::OSMacOS);
-        QCOMPARE(path,std::string("/Users/kaestner/git/deployed/MuhRec.app/Contents/PlugIns/BackProjectors/"));
+        NICORE_COMPARE(path, std::string("/Users/kaestner/git/deployed/MuhRec.app/Contents/PlugIns/BackProjectors/"));
     }
 }
 
-void ConfigBaseTest::testLibNameManagerLinux()
+TEST(ConfigBaseTest, testLibNameManagerWindows)
+{
+    std::string appPath       = "C:\\Users\\kaestner\\git\\deployed\\muhrec\\";
+    std::string category      = "BackProjectors";
+    std::string modulePathExt = "C:\\Users\\kaestner\\StdBackProjectors.dll";
+
+    //
+    // Tests with standard path
+    //
+    {
+        std::string modulePathStd1 = "C:\\Users\\kaestner\\git\\deployed\\muhrec\\StdBackProjectors.dll";
+
+        ModuleLibNameManager mlnm_std(appPath,false,category);
+
+        std::string name=mlnm_std.stripLibName(modulePathStd1,kipl::base::OSWindows);
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
+
+        name = mlnm_std.generateLibName("StdBackProjectors", kipl::base::OSWindows);
+        NICORE_COMPARE(name, modulePathStd1);
+        
+        // Test plugins outside the app bundle
+        NICORE_COMPARE(mlnm_std.stripLibName(modulePathExt,kipl::base::OSWindows), modulePathExt);
+        NICORE_COMPARE(mlnm_std.generateLibName(modulePathExt,kipl::base::OSWindows), modulePathExt);
+
+        std::string path = mlnm_std.generateLibPath(kipl::base::OSWindows);
+        NICORE_COMPARE(path, std::string("C:\\Users\\kaestner\\git\\deployed\\muhrec\\"));
+    }
+    //
+    // Tests with plugin path
+    //
+    {
+        std::string modulePathPlugins1  = "C:\\Users\\kaestner\\git\\deployed\\muhrec\\PlugIns\\BackProjectors\\StdBackProjectors.dll";
+        ModuleLibNameManager mlnm_plugins(appPath,true,category);
+
+        std::string name=mlnm_plugins.stripLibName(modulePathPlugins1,kipl::base::OSWindows);
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
+
+        name = mlnm_plugins.generateLibName("StdBackProjectors", kipl::base::OSWindows);
+        NICORE_COMPARE(name, modulePathPlugins1);
+        
+
+        // Test plugins outside the app bundle
+        NICORE_COMPARE(mlnm_plugins.stripLibName(modulePathExt,kipl::base::OSWindows), modulePathExt);
+        NICORE_COMPARE(mlnm_plugins.generateLibName(modulePathExt,kipl::base::OSWindows), modulePathExt);
+
+        std::string path = mlnm_plugins.generateLibPath(kipl::base::OSWindows);
+        NICORE_COMPARE(path, std::string("C:\\Users\\kaestner\\git\\deployed\\muhrec\\PlugIns\\BackProjectors\\"));
+    }
+}
+
+TEST(ConfigBaseTest, testLibNameManagerLinux)
 {
     std::string appPath       = "/home/kaestner/build-imagingsuite/Release/bin";
     std::string category      = "BackProjectors";
@@ -267,20 +293,20 @@ void ConfigBaseTest::testLibNameManagerLinux()
         ModuleLibNameManager mlnm_std(appPath,false,category);
 
         std::string name=mlnm_std.stripLibName(modulePathStd1,kipl::base::OSLinux);
-        QCOMPARE(name,std::string("StdBackProjectors"));
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
         name=mlnm_std.stripLibName(modulePathStd2,kipl::base::OSLinux);
-        QCOMPARE(name,std::string("StdBackProjectors"));
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
         name = mlnm_std.generateLibName("StdBackProjectors", kipl::base::OSLinux);
-        QCOMPARE(name,modulePathStd1);
+        NICORE_COMPARE(name, modulePathStd1);
         
         // Test plugins outside the app bundle
-        QCOMPARE(mlnm_std.stripLibName(modulePathExt,kipl::base::OSLinux),modulePathExt);
-        QCOMPARE(mlnm_std.generateLibName(modulePathExt,kipl::base::OSLinux),modulePathExt);
+        NICORE_COMPARE(mlnm_std.stripLibName(modulePathExt,kipl::base::OSLinux), modulePathExt);
+        NICORE_COMPARE(mlnm_std.generateLibName(modulePathExt,kipl::base::OSLinux), modulePathExt);
 
         std::string path = mlnm_std.generateLibPath(kipl::base::OSLinux);
-        QCOMPARE(path,std::string("/home/kaestner/build-imagingsuite/Release/lib/"));
+        NICORE_COMPARE(path, std::string("/home/kaestner/build-imagingsuite/Release/lib/"));
     }
     //
     // Tests with plugin path
@@ -291,85 +317,21 @@ void ConfigBaseTest::testLibNameManagerLinux()
         ModuleLibNameManager mlnm_plugins(appPath,true,category);
 
         std::string name=mlnm_plugins.stripLibName(modulePathPlugins1,kipl::base::OSLinux);
-        QCOMPARE(name,std::string("StdBackProjectors"));
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
         name=mlnm_plugins.stripLibName(modulePathPlugins2,kipl::base::OSLinux);
-        QCOMPARE(name,std::string("StdBackProjectors"));
+        NICORE_COMPARE(name, std::string("StdBackProjectors"));
 
         name = mlnm_plugins.generateLibName("StdBackProjectors", kipl::base::OSLinux);
-        QCOMPARE(name,modulePathPlugins1);
+        NICORE_COMPARE(name, modulePathPlugins1);
         
 
         // Test plugins outside the app bundle
-        QCOMPARE(mlnm_plugins.stripLibName(modulePathExt,kipl::base::OSLinux),modulePathExt);
-        QCOMPARE(mlnm_plugins.generateLibName(modulePathExt,kipl::base::OSLinux),modulePathExt);
+        NICORE_COMPARE(mlnm_plugins.stripLibName(modulePathExt,kipl::base::OSLinux), modulePathExt);
+        NICORE_COMPARE(mlnm_plugins.generateLibName(modulePathExt,kipl::base::OSLinux), modulePathExt);
 
         std::string path = mlnm_plugins.generateLibPath(kipl::base::OSLinux);
-        QCOMPARE(path,std::string("/home/kaestner/build-imagingsuite/Release/PlugIns/BackProjectors/"));
+        NICORE_COMPARE(path, std::string("/home/kaestner/build-imagingsuite/Release/PlugIns/BackProjectors/"));
     }
-
 }
 
-void ConfigBaseTest::testLibNameManagerWindows()
-{
-    std::string appPath       = "C:\\Users\\kaestner\\git\\deployed\\muhrec\\";
-    std::string category      = "BackProjectors";
-    std::string modulePathExt = "C:\\Users\\kaestner\\StdBackProjectors.dll";
-
-    //
-    // Tests with standard path
-    //
-    {
-        std::string modulePathStd1 = "C:\\Users\\kaestner\\git\\deployed\\muhrec\\StdBackProjectors.dll";
-
-        ModuleLibNameManager mlnm_std(appPath,false,category);
-
-        std::string name=mlnm_std.stripLibName(modulePathStd1,kipl::base::OSWindows);
-        QCOMPARE(name,std::string("StdBackProjectors"));
-
-        name = mlnm_std.generateLibName("StdBackProjectors", kipl::base::OSWindows);
-        QCOMPARE(name,modulePathStd1);
-        
-        // Test plugins outside the app bundle
-        QCOMPARE(mlnm_std.stripLibName(modulePathExt,kipl::base::OSWindows),modulePathExt);
-        QCOMPARE(mlnm_std.generateLibName(modulePathExt,kipl::base::OSWindows),modulePathExt);
-
-        std::string path = mlnm_std.generateLibPath(kipl::base::OSWindows);
-        QCOMPARE(path,std::string("C:\\Users\\kaestner\\git\\deployed\\muhrec\\"));
-    }
-    //
-    // Tests with plugin path
-    //
-    {
-        std::string modulePathPlugins1  = "C:\\Users\\kaestner\\git\\deployed\\muhrec\\PlugIns\\BackProjectors\\StdBackProjectors.dll";
-        ModuleLibNameManager mlnm_plugins(appPath,true,category);
-
-        std::string name=mlnm_plugins.stripLibName(modulePathPlugins1,kipl::base::OSWindows);
-        QCOMPARE(name,std::string("StdBackProjectors"));
-
-        name = mlnm_plugins.generateLibName("StdBackProjectors", kipl::base::OSWindows);
-        QCOMPARE(name,modulePathPlugins1);
-        
-
-        // Test plugins outside the app bundle
-        QCOMPARE(mlnm_plugins.stripLibName(modulePathExt,kipl::base::OSWindows),modulePathExt);
-        QCOMPARE(mlnm_plugins.generateLibName(modulePathExt,kipl::base::OSWindows),modulePathExt);
-
-        std::string path = mlnm_plugins.generateLibPath(kipl::base::OSWindows);
-        QCOMPARE(path,std::string("C:\\Users\\kaestner\\git\\deployed\\muhrec\\PlugIns\\BackProjectors\\"));
-    }
-
-
-}
-
-// #ifdef __APPLE__
-//     #pragma clang diagnostic push
-//     #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-//     QTEST_APPLESS_MAIN(ConfigBaseTest)
-//     #pragma clang diagnostic pop
-// #else
-    QTEST_APPLESS_MAIN(ConfigBaseTest)
-// #endif
-
-
-#include "tst_configbasetest.moc"

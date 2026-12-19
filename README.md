@@ -250,7 +250,7 @@ binaries without building.
 
 ## Unit tests
 
-The unit tests come from imagingsuite and used Qt6::Test. All 30 test programs that the build includes use
+The unit tests come from imagingsuite and used Qt6::Test. All 31 test programs that the build includes use
 GoogleTest (migrated one program at a time), and the build does not set up Qt. The test folders that imagingsuite
 did not build either (`kipl/UnitTests/{tKIPLStrings, tSegmentationTest, tkiplFFT, tkiplmorpgeo, tkiplmorphalgorithms,
 tkiplmorphologytest}`, `algorithms/UnitTests/tAdvancedFilters`) were converted and added; their sources were
@@ -259,8 +259,9 @@ updated where the kipl API had changed (`eConnectivity` is an `enum class`, `Rep
 `tAdvancedFilters`), the 2018 copy `tSegmentationTest/tst_kiplsegmentationtest.cpp`, and the placeholders
 `tMorphology` and `tFillHole` (`QVERIFY(true)` only); the tests of `tkipliotest` that `tKIPL_IO` lacked are in
 `tKIPL_IO` (suite `kiplIOTest`). `tAdvancedFilters` compiles `AdvancedFilters/nonlocalmeans.cpp` itself, because
-that file is not part of the library. The only Qt Test source left is `modules/UnitTests/tModuleConfig`, which
-needs ReconFramework from imagingsuite. `tools/qtest2gtest.py <tst_file.cpp> [--write]` does the
+that file is not part of the library. `modules/UnitTests/tModuleConfig` was the last one: it used `ReconConfig` from
+imagingsuite's ReconFramework in three tests and now tests `ConfigBase` through its own `DummyConfig` only, so it is
+built here. `tools/qtest2gtest.py <tst_file.cpp> [--write]` does the
 mechanical first pass, including fixtures (a test class with members, helpers or a constructor becomes a
 `TEST_F` fixture whose constructor runs before every test), the TestData path and `qDebug()`, and stops with a
 message where a decision is needed (data-driven tests, non-empty `initTestCase`/`cleanupTestCase`, `QString`/`QDir`,
