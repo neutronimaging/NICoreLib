@@ -236,7 +236,9 @@ if(BUILD_TESTS)
 endif()
 
 add_subdirectory(modules/ModuleConfig)
-# modules/UnitTests/tModuleConfig needs ReconFramework (imagingsuite/frameworks) and is built in imagingsuite
+if(BUILD_TESTS)
+  add_test_subdirectory(modules/UnitTests/tModuleConfig)
+endif()
 
 add_subdirectory(modules/ReaderConfig)
 if(BUILD_TESTS)

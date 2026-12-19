@@ -6,6 +6,15 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+### Tests
+
+* `modules/UnitTests/tModuleConfig` converted to GoogleTest and added to the build (the last Qt Test program). Its
+  three tests that used `ReconConfig` (imagingsuite's ReconFramework) use the test's `DummyConfig`, which now writes
+  and parses three projection parameters like `ReconConfig`; `testGetCommandLinePars` checks the parsed values.
+  No library change.
+
 ## 4.6.2 — 2026-12-18
 
 Same library code as 4.6.1 (and imagingsuite's frozen `core/`); the first release uploaded to Cloudsmith, so
