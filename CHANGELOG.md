@@ -8,6 +8,14 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
 
 ## Unreleased
 
+### Fixed
+
+* `SortSpotClean`: images smaller than the patch size in one direction terminated the program when threads were used
+  (neutronimaging/imagingsuite#854) and threw an exception otherwise. The patch is now limited to the image size.
+* `SortSpotClean`: exceptions thrown in the thread pool reach the caller instead of terminating the program.
+* `SortSpotClean`: `setConnectivity`, `setLimits` and `setCleanInfNan` had no effect. Inf and NaN are replaced and the
+  values limited before the spots are detected, as in `MorphSpotClean`. Results with the default settings are unchanged.
+
 ### Tests
 
 * `modules/UnitTests/tModuleConfig` converted to GoogleTest and added to the build (the last Qt Test program). Its

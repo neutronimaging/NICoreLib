@@ -6,7 +6,9 @@
 #include <sstream>
 #include <iostream>
 #include <map>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <base/timage.h>
 #include <base/tsubimage.h>
 #include <io/io_fits.h>
@@ -368,4 +370,126 @@ TEST_F(TestSpotCleaners, SortSpotClean_enums)
     }
 
     ASSERT_THROW(string2enum("qwerty",esq), ImagingException);
+}
+
+namespace {
+// Smooth image with a little structure and one spot in the centre
+template <size_t N>
+kipl::base::TImage<float,N> makeSpotImage(const std::vector<size_t> &dims, float spot, size_t &pos)
+{
+    kipl::base::TImage<float,N> img(dims);
+    for (size_t i=0; i<img.Size(); ++i)
+        img[i] = 1.0f + 0.01f*static_cast<float>((i*7919UL)%101UL)/101.0f;
+
+    const size_t sliceSize = dims[0]*dims[1];
+    pos = (dims[1]/2)*dims[0]+dims[0]/2;
+    for (size_t i=pos; i<img.Size(); i+=sliceSize)
+        img[i] = spot;
+
+    return img;
+}
+}
+
+// neutronimaging/imagingsuite#854: images smaller than a patch terminated the program (exception in a pool thread)
+TEST_F(TestSpotCleaners, SortSpotClean_SmallerThanPatch)
+{
+    const std::vector<std::vector<size_t>> sizes = {{64,8},{8,64},{64,31},{20,20},{64,1},{64,32}};
+    for (bool threads : {false, true})
+    {
+        for (const auto &size : sizes)
+        {
+            SCOPED_TRACE(std::to_string(size[0])+"x"+std::to_string(size[1])+(threads ? " threads" : " single"));
+            ImagingAlgorithms::SortSpotClean cleaner(true,32UL,threads);
+            size_t pos=0UL;
+
+            auto img=makeSpotImage<2>(size,5.0f,pos);
+            ASSERT_NO_THROW(cleaner.process(img,0.95f,3.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots));
+            EXPECT_NEAR(img[pos],1.005f,0.01f);
+
+            auto vol=makeSpotImage<3>({size[0],size[1],5UL},5.0f,pos);
+            ASSERT_NO_THROW(cleaner.process(vol,0.95f,3.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots));
+            for (size_t i=pos; i<vol.Size(); i+=size[0]*size[1])
+                EXPECT_NEAR(vol[i],1.005f,0.01f);
+        }
+    }
+}
+
+// An exception in a pool thread must reach the caller, and the cleaner must work afterwards
+TEST_F(TestSpotCleaners, SortSpotClean_ThreadedException)
+{
+    ImagingAlgorithms::SortSpotClean cleaner(true,32UL,true);
+    const auto invalid = static_cast<ImagingAlgorithms::eSortSpotQuantile>(99);
+    size_t pos=0UL;
+
+    auto img=makeSpotImage<2>({64UL,64UL},5.0f,pos);
+    EXPECT_THROW(cleaner.process(img,0.95f,3.0f,invalid),ImagingException);
+    EXPECT_EQ(img[pos],5.0f);
+
+    auto vol=makeSpotImage<3>({64UL,64UL,5UL},5.0f,pos);
+    EXPECT_THROW(cleaner.process(vol,0.95f,3.0f,invalid),ImagingException);
+
+    EXPECT_NO_THROW(cleaner.process(img,0.95f,3.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots));
+    EXPECT_NEAR(img[pos],1.005f,0.01f);
+}
+
+TEST_F(TestSpotCleaners, SortSpotClean_ConnectivityIsUsed)
+{
+    for (bool patches : {false, true})
+    {
+        size_t pos=0UL;
+        auto img4=makeSpotImage<2>({64UL,64UL},5.0f,pos);
+        auto img8=makeSpotImage<2>({64UL,64UL},5.0f,pos);
+        const std::vector<size_t> n4={pos-1UL,pos+1UL,pos-64UL,pos+64UL};
+        float mean4=0.0f;
+        for (size_t i : n4)
+            mean4+=img4[i]/4.0f;
+        float mean8=mean4/2.0f;
+        for (size_t i : {pos-65UL,pos-63UL,pos+63UL,pos+65UL})
+            mean8+=img4[i]/8.0f;
+        ASSERT_GT(std::fabs(mean4-mean8),1.0e-4f);
+
+        ImagingAlgorithms::SortSpotClean cleaner(patches,32UL,false);
+        cleaner.process(img8,0.95f,1.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots,
+                        ImagingAlgorithms::eSortSpotThresholdMethod::Absolute);
+        EXPECT_NEAR(img8[pos],mean8,1.0e-5f); // default: 8-connectivity
+
+        cleaner.setConnectivity(kipl::base::eConnectivity::conn4);
+        cleaner.process(img4,0.95f,1.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots,
+                        ImagingAlgorithms::eSortSpotThresholdMethod::Absolute);
+        EXPECT_NEAR(img4[pos],mean4,1.0e-5f);
+    }
+}
+
+TEST_F(TestSpotCleaners, SortSpotClean_InfNanAndLimits)
+{
+    for (bool threads : {false, true})
+    {
+        ImagingAlgorithms::SortSpotClean cleaner(true,32UL,threads);
+        cleaner.setCleanInfNan(true);
+        size_t pos=0UL;
+
+        auto vol=makeSpotImage<3>({64UL,64UL,3UL},1.0f,pos);
+        vol[100]=std::numeric_limits<float>::infinity();
+        vol[5000]=std::numeric_limits<float>::quiet_NaN();
+        auto img=makeSpotImage<2>({64UL,64UL},1.0f,pos);
+        img[100]=-std::numeric_limits<float>::infinity();
+        img[200]=std::numeric_limits<float>::quiet_NaN();
+
+        // a threshold that finds no spots: only inf and NaN are replaced
+        cleaner.process(vol,0.95f,100.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots,
+                        ImagingAlgorithms::eSortSpotThresholdMethod::Absolute);
+        cleaner.process(img,0.95f,100.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots,
+                        ImagingAlgorithms::eSortSpotThresholdMethod::Absolute);
+        EXPECT_NEAR(vol[100],1.01f,0.001f);  // the largest finite value of the slice, like MorphSpotClean
+        EXPECT_NEAR(vol[5000],1.01f,0.001f);
+        EXPECT_NEAR(img[100],1.01f,0.001f);
+        EXPECT_NEAR(img[200],1.01f,0.001f);
+
+        cleaner.setLimits(true,1.002f,1.005f);
+        cleaner.process(img,0.95f,100.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots,
+                        ImagingAlgorithms::eSortSpotThresholdMethod::Absolute);
+        const auto [lo,hi]=std::minmax_element(img.GetDataPtr(),img.GetDataPtr()+img.Size());
+        EXPECT_EQ(*lo,1.002f);
+        EXPECT_EQ(*hi,1.005f);
+    }
 }
