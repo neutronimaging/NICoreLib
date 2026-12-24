@@ -15,6 +15,7 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
 * `SortSpotClean`: exceptions thrown in the thread pool reach the caller instead of terminating the program.
 * `SortSpotClean`: `setConnectivity`, `setLimits` and `setCleanInfNan` had no effect. Inf and NaN are replaced and the
   values limited before the spots are detected, as in `MorphSpotClean`. Results with the default settings are unchanged.
+* `SortSpotClean`: `eSortSpotQuantile::DarkSpots` never found a spot, its range of candidates was empty.
 
 ### Tests
 

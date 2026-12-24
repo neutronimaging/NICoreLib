@@ -311,7 +311,8 @@ std::vector<size_t> SortSpotClean::findSpots(kipl::base::TImage<float,2>& image,
 
         break;
     case eSortSpotQuantile::DarkSpots:
-        // already sorted in ascending order
+        // sorted in ascending order: the darkest pixels are the candidates, the fit uses the rest
+        startIdx = static_cast<size_t>(static_cast<float>(image.Size()) * (1.0f - quantile));
         break;
     case eSortSpotQuantile::Both:
         startIdx = static_cast<size_t>(static_cast<float>(image.Size()) * 0.5f * (1.0f - quantile));

@@ -493,3 +493,17 @@ TEST_F(TestSpotCleaners, SortSpotClean_InfNanAndLimits)
         EXPECT_EQ(*hi,1.005f);
     }
 }
+
+TEST_F(TestSpotCleaners, SortSpotClean_DarkSpots)
+{
+    ImagingAlgorithms::SortSpotClean cleaner(true,32UL,false);
+    size_t pos=0UL;
+
+    auto dark=makeSpotImage<2>({64UL,64UL},0.1f,pos);
+    cleaner.process(dark,0.95f,3.0f,ImagingAlgorithms::eSortSpotQuantile::DarkSpots);
+    EXPECT_NEAR(dark[pos],1.005f,0.01f);
+
+    auto bright=makeSpotImage<2>({64UL,64UL},5.0f,pos);
+    cleaner.process(bright,0.95f,3.0f,ImagingAlgorithms::eSortSpotQuantile::DarkSpots);
+    EXPECT_EQ(bright[pos],5.0f);
+}
