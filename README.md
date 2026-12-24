@@ -142,11 +142,11 @@ The package version comes from the git tags (`set_version` in `conanfile.py`):
 
 | Checkout | Version |
 |---|---|
-| on tag `v4.6.2` | `4.6.2` |
-| N commits after `v4.6.2` | `4.6.3-dev.N+g<commit>` (pre-release of the next patch version) |
+| on tag `v4.6.3` | `4.6.3` |
+| N commits after `v4.6.3` | `4.6.4-dev.N+g<commit>` (pre-release of the next patch version) |
 | no git or no tags | `project(NICoreLib VERSION ...)` in `CMakeLists.txt` |
 
-A release is a tag: `git tag v4.6.2 && git push --tags`; the changes are in [CHANGELOG.md](CHANGELOG.md).
+A release is a tag: `git tag v4.6.3 && git push --tags`; the changes are in [CHANGELOG.md](CHANGELOG.md).
 Version ranges such as `nicorelib/[>=4.6 <5]` resolve to releases only; development versions need the exact version or
 `include_prerelease` in the range. `conan create . --version x.y.z` sets a version explicitly.
 
@@ -232,13 +232,13 @@ home keeps the binaries for later runs.
   with:
     repository: neutronimaging/NICoreLib
     path: NICoreLib
-    ref: v4.6.2                              # tag, branch or commit
+    ref: v4.6.3                              # tag, branch or commit
     fetch-depth: 0                           # tags are needed for the version
     token: ${{ secrets.NICORELIB_TOKEN }}    # if the repository is private
 - uses: actions/cache@v5
   with:
     path: ${{ env.CONAN_HOME }}
-    key: ${{ runner.os }}-conan-${{ hashFiles('conanfile.py') }}-nicorelib-v4.6.2
+    key: ${{ runner.os }}-conan-${{ hashFiles('conanfile.py') }}-nicorelib-v4.6.3
     restore-keys: ${{ runner.os }}-conan-
 - run: conan export NICoreLib
 - run: conan build . --profile:all <profile> --build=missing
