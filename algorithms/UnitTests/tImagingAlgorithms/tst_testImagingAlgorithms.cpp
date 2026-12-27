@@ -6,7 +6,12 @@
 #include <sstream>
 #include <iostream>
 #include <map>
+#include <algorithm>
 #include <cmath>
+#include <limits>
+#include <random>
+#include <string>
+#include <vector>
 #include <base/timage.h>
 #include <io/io_fits.h>
 #include <io/io_tiff.h>
@@ -162,6 +167,143 @@ TEST_F(TestImagingAlgorithms, AverageImage_ProcessingWeights)
     res=avg(stack,ImagingAlgorithms::eAverageImageMethod::Max,w);
     r0=res[0];
     NICORE_COMPARE(r0, 25.0f);
+}
+
+// neutronimaging/imagingsuite#819: weights that are not finite. Images with many counts and little noise, as open beam
+// images: the rounding error of the local standard deviation was larger than the deviation, the result NaN.
+TEST_F(TestImagingAlgorithms, AverageImage_WeightedHighCounts)
+{
+    ImagingAlgorithms::AverageImage avg;
+    const std::vector<size_t> dims={100,100,5};
+    const size_t N=dims[0]*dims[1];
+
+    for (float level : {100.0f,10000.0f,60000.0f})
+        for (float noise : {0.5f,5.0f})
+        {
+            SCOPED_TRACE("level "+std::to_string(level)+", noise "+std::to_string(noise));
+            std::mt19937 generator(1);
+            std::normal_distribution<float> normal(0.0f,noise);
+            kipl::base::TImage<float,3> stack(dims);
+            for (size_t i=0; i<stack.Size(); ++i)
+                stack[i]=std::round(level+normal(generator));
+
+            auto weighted=avg(stack,ImagingAlgorithms::eAverageImageMethod::WeightedAverage);
+            auto average =avg(stack,ImagingAlgorithms::eAverageImageMethod::Average);
+            double errorWeighted=0.0, errorAverage=0.0;
+            size_t notFinite=0;
+            for (size_t i=0; i<N; ++i)
+            {
+                notFinite+=std::isfinite(weighted[i]) ? 0UL : 1UL;
+                errorWeighted+=std::pow(weighted[i]-level,2.0);
+                errorAverage +=std::pow(average[i]-level,2.0);
+            }
+            EXPECT_EQ(notFinite,0UL);
+            // All images have the same noise: as good as the average
+            EXPECT_LT(std::sqrt(errorWeighted),1.05*std::sqrt(errorAverage));
+        }
+}
+
+// The noisier images get less weight, independent of the gray level
+TEST_F(TestImagingAlgorithms, AverageImage_WeightedNoisyImage)
+{
+    ImagingAlgorithms::AverageImage avg;
+    const std::vector<size_t> dims={100,100,5};
+    const size_t N=dims[0]*dims[1];
+    std::vector<double> errors;
+
+    for (float level : {0.0f,60000.0f})
+    {
+        std::mt19937 generator(1);
+        std::normal_distribution<float> normal(0.0f,1.0f);
+        kipl::base::TImage<float,3> stack(dims);
+        for (size_t i=0; i<stack.Size(); ++i)
+            stack[i]=level+std::round(normal(generator)*(i<N ? 100.0f : 5.0f));
+
+        auto weighted=avg(stack,ImagingAlgorithms::eAverageImageMethod::WeightedAverage);
+        auto average =avg(stack,ImagingAlgorithms::eAverageImageMethod::Average);
+        double errorWeighted=0.0, errorAverage=0.0;
+        for (size_t i=0; i<N; ++i)
+        {
+            errorWeighted+=std::pow(weighted[i]-level,2.0);
+            errorAverage +=std::pow(average[i]-level,2.0);
+        }
+        EXPECT_LT(std::sqrt(errorWeighted),0.3*std::sqrt(errorAverage));
+        errors.push_back(std::sqrt(errorWeighted/N));
+    }
+    EXPECT_NEAR(errors[0],errors[1],0.01*errors[0]);
+}
+
+// An image without local variation is weighted like the least noisy one, as in the MAD weighted average
+TEST_F(TestImagingAlgorithms, AverageImage_WeightedConstantImages)
+{
+    ImagingAlgorithms::AverageImage avg;
+    const std::vector<size_t> dims={20,20,5};
+    const size_t pos=10*20+10;
+
+    kipl::base::TImage<float,3> stack(dims);
+    std::fill_n(stack.GetDataPtr(),stack.Size(),0.0f);
+    stack[pos]=1000.0f; // a spot in one of five empty dark images
+
+    auto res=avg(stack,ImagingAlgorithms::eAverageImageMethod::WeightedAverage);
+    EXPECT_LE(res[pos],200.001f); // not more than the average
+    EXPECT_FLOAT_EQ(res[0],0.0f);
+}
+
+TEST_F(TestImagingAlgorithms, AverageImage_NotFinitePixels)
+{
+    ImagingAlgorithms::AverageImage avg;
+    const std::vector<size_t> dims={20,20,5};
+    const size_t N=dims[0]*dims[1];
+    const size_t pos=10*20+10;
+    const float nan=std::numeric_limits<float>::quiet_NaN();
+    const float inf=std::numeric_limits<float>::infinity();
+
+    std::mt19937 generator(1);
+    std::normal_distribution<float> normal(100.0f,1.0f);
+    kipl::base::TImage<float,3> stack(dims);
+    for (size_t i=0; i<stack.Size(); ++i)
+        stack[i]=normal(generator);
+
+    stack[pos]=nan;
+    stack[pos+N]=inf;
+    for (size_t j=0; j<dims[2]; ++j)
+        stack[j*N]=nan; // no image has a value here
+
+    for (auto method : {ImagingAlgorithms::eAverageImageMethod::WeightedAverage,
+                        ImagingAlgorithms::eAverageImageMethod::MADWeightedAverage})
+    {
+        SCOPED_TRACE(enum2string(method));
+        auto res=avg(stack,method);
+        EXPECT_FALSE(std::isfinite(res[0]));
+        for (size_t i=1; i<N; ++i)
+            ASSERT_NEAR(res[i],100.0f,4.0f) << "pixel " << i;
+    }
+}
+
+TEST_F(TestImagingAlgorithms, AverageImage_WindowSize)
+{
+    ImagingAlgorithms::AverageImage avg;
+    const std::vector<size_t> dims={50,50,3};
+    std::mt19937 generator(1);
+    std::normal_distribution<float> normal(100.0f,1.0f);
+    kipl::base::TImage<float,3> stack(dims);
+    for (size_t i=0; i<stack.Size(); ++i)
+        stack[i]=normal(generator);
+
+    auto res5=avg(stack,ImagingAlgorithms::eAverageImageMethod::WeightedAverage);
+    avg.setWindowSize(9);
+    auto res9=avg(stack,ImagingAlgorithms::eAverageImageMethod::WeightedAverage);
+    size_t differences=0;
+    for (size_t i=0; i<res5.Size(); ++i)
+        differences+=res5[i]!=res9[i] ? 1UL : 0UL;
+    EXPECT_GT(differences,res5.Size()/2);
+
+    // One pixel has no deviation: plain average
+    avg.setWindowSize(1);
+    auto res1=avg(stack,ImagingAlgorithms::eAverageImageMethod::WeightedAverage);
+    auto average=avg(stack,ImagingAlgorithms::eAverageImageMethod::Average);
+    for (size_t i=0; i<res1.Size(); ++i)
+        ASSERT_NEAR(res1[i],average[i],1.0e-4f);
 }
 
 TEST_F(TestImagingAlgorithms, PiercingPoint_Processing)

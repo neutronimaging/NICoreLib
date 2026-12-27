@@ -1,7 +1,12 @@
 //<LICENSE>
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
 #include <sstream>
 #include <map>
+#include <string>
+#include <vector>
 
 #include <math/median.h>
 #include <filters/stddevfilter.h>
@@ -130,7 +135,7 @@ kipl::base::TImage<float,2> AverageImage::ComputeWeightedAverage(kipl::base::TIm
     kipl::base::TImage<float,2> tmp(img.dims());
 
     kipl::base::TImage<float,3> weights(img.dims());
-    kipl::filters::StdDevFilter stddev;
+    kipl::filters::StdDevFilter stddev(static_cast<size_t>(std::max(WindowSize,1)));
 
     float *pRes=nullptr;
     // float *pImg=nullptr;
@@ -146,29 +151,46 @@ kipl::base::TImage<float,2> AverageImage::ComputeWeightedAverage(kipl::base::TIm
 
     // pImg=img.GetDataPtr();
     pRes=res.GetDataPtr();
-    float weight=0.0f;
-    float weight_sum=0.0f;
 
-    float *wv=new float[M];
-    float *iv=new float[M];
+    std::vector<float> wv(M);
+    std::vector<float> iv(M);
 
     for (size_t i=0; i<N; i++) {
-        weight_sum=0.0f;
-        pRes[i]=0.0f;
-        GetColumn(img,i,iv);
-        GetColumn(weights,i,wv);
+        GetColumn(img,i,iv.data());
+        GetColumn(weights,i,wv.data());
 
+        // Limits for the deviations that can't be inverted
+        float mindev=std::numeric_limits<float>::max();
+        float maxdev=0.0f;
         for (size_t j=0; j<M; j++) {
-            weight=wv[j]!=0.0f ? 1.0f/wv[j] : 1.0f/N;
-            weight_sum+=weight;
-
-            pRes[i]+=weight*iv[j];
+            if (std::isfinite(iv[j]) && std::isfinite(wv[j]) && (0.0f<wv[j])) {
+                mindev=std::min(mindev,wv[j]);
+                maxdev=std::max(maxdev,wv[j]);
+            }
         }
-        pRes[i]/=weight_sum;
-    }
+        if (maxdev==0.0f) // No usable deviation, use the plain average
+            mindev=maxdev=1.0f;
 
-    delete [] wv;
-    delete [] iv;
+        double weight_sum=0.0;
+        double sum=0.0;
+        for (size_t j=0; j<M; j++) {
+            if (!std::isfinite(iv[j])) // A pixel without a value has no weight
+                continue;
+
+            double weight=0.0;
+            if (!std::isfinite(wv[j]))
+                weight=1.0/maxdev;     // Unknown deviation, a neighbor pixel is not finite
+            else if (wv[j]<=0.0f)
+                weight=1.0/mindev;     // No deviation, as the MAD weighted average
+            else
+                weight=1.0/wv[j];
+
+            weight_sum+=weight;
+            sum+=weight*iv[j];
+        }
+        // Without any finite value the pixel is NaN
+        pRes[i]=0.0<weight_sum ? static_cast<float>(sum/weight_sum) : std::numeric_limits<float>::quiet_NaN();
+    }
 
     return res;
 }
@@ -186,11 +208,18 @@ kipl::base::TImage<float,2> AverageImage::ComputeMADWeightedAverage(kipl::base::
     
     for (size_t i=0; i<N; ++i, ++pImg, ++pRes) 
     {
-        // Get data column
-        std::vector<float> data(M);
+        // Get data column, pixels without a finite value have no weight
+        std::vector<float> data;
+        data.reserve(M);
         for (size_t j=0; j<M; ++j) 
         {
-            data[j]=pImg[j*N];
+            if (std::isfinite(pImg[j*N]))
+                data.push_back(pImg[j*N]);
+        }
+        if (data.empty())
+        {
+            pRes[0]=std::numeric_limits<float>::quiet_NaN();
+            continue;
         }
 
         // Sort data and get median
@@ -198,9 +227,9 @@ kipl::base::TImage<float,2> AverageImage::ComputeMADWeightedAverage(kipl::base::
         float med = kipl::math::median_STL(data);
 
         // Compute MAD
-        std::vector<float> absdev(M);
+        std::vector<float> absdev(data.size());
         float mindev=std::numeric_limits<float>::max();
-        for (size_t j=0; j<M; j++) 
+        for (size_t j=0; j<data.size(); j++) 
         {
             absdev[j]=std::abs(data[j]-med);
             if ((absdev[j]<mindev) && (absdev[j]>0.0f))
@@ -214,7 +243,7 @@ kipl::base::TImage<float,2> AverageImage::ComputeMADWeightedAverage(kipl::base::
         // Compute weighted average
         float weight_sum=0.0f;
         pRes[0]=0.0f;
-        for (size_t j=0; j<M; j++) 
+        for (size_t j=0; j<data.size(); j++) 
         {
             float weight=absdev[j]>0.0f ? 1.0f/absdev[j] : 1.0f/mindev;
             weight_sum+=weight;
