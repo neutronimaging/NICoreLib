@@ -6,6 +6,20 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+### Fixed
+
+* `AverageImage`, weighted average: NaN pixels for images with many counts and little noise, e.g. most of an image with
+  30000 counts and a noise of 5 (neutronimaging/imagingsuite#819). `StdDevFilter` now calculates in double precision;
+  its result is never NaN for finite images.
+* `AverageImage`, weighted average: images without local variation have the weight of the least noisy image, as in the MAD
+  weighted average. Their weight was 1/(number of pixels), so a spot in one of several empty dark images got nearly the
+  full weight.
+* `AverageImage`, weighted and MAD weighted average: inf and NaN pixels have no weight. A pixel is NaN only if no image
+  has a finite value there.
+* `AverageImage::setWindowSize` had no effect.
+
 ## 4.6.3 — 2026-12-24
 
 Fixes of `SortSpotClean`, needed by imagingsuite 4.6.0 (#26). The other library code is that of 4.6.2.
