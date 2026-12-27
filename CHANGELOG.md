@@ -6,7 +6,9 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
-## Unreleased
+## 4.6.4 — 2026-12-27
+
+Fixes of the weighted average in `AverageImage` (#30). The other library code is that of 4.6.3.
 
 ### Fixed
 
