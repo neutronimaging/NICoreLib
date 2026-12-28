@@ -75,7 +75,6 @@ namespace kipl { namespace segmentation {
 		}
 		else {
 			
-			//#pragma omp parallel for default(none) shared(N,data,qlo,qhi)
                 for (size_t i=0; i<N; i++) {
 					if (data[i]<qlo) 
 						data[i]=qlo;
