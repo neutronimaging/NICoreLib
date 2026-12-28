@@ -142,6 +142,20 @@ class NICoreLibRecipe(ConanFile):
             self,
             build_folder="../build-NICoreLib",
             )
+        # `conan editable add`: where another project finds the headers and libraries in this checkout and its
+        # build folder (package_info() describes the package, which is laid out differently).
+        config_folder = self.cpp.build.bindir      # "Release" with a multi-config layout, otherwise "."
+        lib_folder = os.path.normpath(os.path.join("lib", config_folder))
+        bin_folder = os.path.normpath(os.path.join("bin", config_folder))
+        for name, lib in self._libraries.items():
+            self.cpp.source.components[name].includedirs = [os.path.join(lib["src"], lib["includedir"]).rstrip("/\\")]
+            self.cpp.build.components[name].libdirs = [lib_folder]
+            self.cpp.build.components[name].bindirs = [bin_folder]
+        # <sse2neon/sse2neon.h> is placed in the lib folder (generate())
+        self.cpp.build.components["kipl"].includedirs = [lib_folder]
+        # Projects that copy the shared libraries next to their programs take them from here
+        self.cpp.build.libdirs = [lib_folder]
+        self.cpp.build.bindirs = [bin_folder]
 
     def generate(self):
         deps = CMakeDeps(self)
@@ -153,8 +167,8 @@ class NICoreLibRecipe(ConanFile):
         ms = VirtualRunEnv(self)
         ms.generate()
 
-        bin_folder = os.path.abspath(os.path.join(self.build_folder, "bin", self.cpp.build.bindir))
-        self.lib_folder = os.path.abspath(os.path.join(self.build_folder, "lib", self.cpp.build.bindir))
+        bin_folder = os.path.abspath(os.path.join(self.build_folder, self.cpp.build.bindir))
+        self.lib_folder = os.path.abspath(os.path.join(self.build_folder, self.cpp.build.components["kipl"].libdirs[0]))
         # Copy dynamic libraries from conan
         for dep in self.dependencies.values():
             if len(dep.cpp_info.bindirs)>0: # Avoid errors when using header-only files such as dirent
