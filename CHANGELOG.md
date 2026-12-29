@@ -13,6 +13,9 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
 * The Conan recipe describes the folders of a checkout, so other projects can use it with `conan editable add`
   (imagingsuite's README, *Working on NICoreLib or NIGUILib at the same time*). The package is unchanged.
 
+* `ReferenceImageCorrection` (open beam and black body correction) uses kipl's `ThreadPool` instead of OpenMP. Same results;
+  parallel on macOS too. The class has a new private member: programs that use it must be compiled again.
+
 ### Removed
 
 * Commented-out OpenMP code and the old project files (Eclipse, qmake, makefiles, `modules/builder.sh`) of libraries that

@@ -5,6 +5,7 @@
 #include "ImagingAlgorithms_global.h"
 
 #include <map>
+#include <memory>
 #include <string>
 
 #include <base/timage.h>
@@ -12,6 +13,7 @@
 #include "../include/averageimage.h"
 #include <interactors/interactionbase.h>
 
+namespace kipl { namespace utilities { class ThreadPool; } }
 
 namespace ImagingAlgorithms {
 
@@ -229,6 +231,8 @@ protected:
 
     std::map<std::pair<int, int>, float> spline_ob_values;     /// map to be used for interpolation with splines and ob image. should be in principle the same number of images with BB, i start now with 1
     std::map<std::pair<int, int>, float> spline_sample_values; /// map to be used for interpolation with splines and sample image
+
+    std::shared_ptr<kipl::utilities::ThreadPool> m_threadPool; /// threads for the pixel loops, created at first use and shared by copies of the object
 
     kipl::interactors::InteractionBase *m_Interactor;
     bool updateStatus(float val, std::string msg);

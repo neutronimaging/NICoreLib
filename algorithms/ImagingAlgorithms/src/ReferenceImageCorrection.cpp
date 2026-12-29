@@ -6,6 +6,11 @@
 #include <list>
 #include <algorithm>
 #include <numeric>
+#include <exception>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <vector>
 
 #include <armadillo>
 
@@ -26,6 +31,7 @@
 #include <morphology/label.h>
 #include <morphology/repairhole.h>
 #include <morphology/morphextrema.h>
+#include <utilities/threadpool.h>
 
 
 #include "../include/ReferenceImageCorrection.h"
@@ -34,6 +40,85 @@
 //using namespace TNT;
 
 namespace ImagingAlgorithms {
+
+namespace {
+
+/// Pixels per task. A task has to take much longer than its hand-over to a thread.
+const int blockSize = 32768;
+
+/// Keeps the first exception thrown in the tasks of a thread pool. An exception that leaves a task terminates the program.
+class TaskExceptions
+{
+public:
+    template <typename F>
+    void run(F &&f) noexcept
+    {
+        try {
+            f();
+        }
+        catch (...) {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (!m_first)
+                m_first = std::current_exception();
+        }
+    }
+
+    /// Call when all tasks are finished
+    void rethrow()
+    {
+        if (m_first)
+            std::rethrow_exception(m_first);
+    }
+private:
+    std::mutex m_mutex;
+    std::exception_ptr m_first;
+};
+
+/// Calls f(begin, end) for blocks of the pixels 0..N-1, in parallel if there is more than one block. The blocks do not
+/// depend on the number of threads.
+/// @param pool Created when it is needed for the first time, one thread per core
+template <typename F>
+void forBlocks(std::shared_ptr<kipl::utilities::ThreadPool> &pool, int N, F f)
+{
+    if (N <= blockSize)
+    {
+        f(0, N);
+        return;
+    }
+
+    if (!pool)
+        pool = std::make_shared<kipl::utilities::ThreadPool>(std::max(1u, std::thread::hardware_concurrency()));
+
+    TaskExceptions exceptions;
+    for (int begin = 0; begin < N; begin += std::min(blockSize, N - begin))
+    {
+        const int end = begin + std::min(blockSize, N - begin);
+        pool->enqueue([&f, &exceptions, begin, end] {
+            exceptions.run([&] { f(begin, end); });
+        });
+    }
+    pool->barrier();
+    exceptions.rethrow();
+}
+
+/// As forBlocks, with f(begin, end, list): each block has its own list
+/// @return the lists of all blocks in the order of the pixels
+template <typename F>
+std::vector<size_t> collectBlocks(std::shared_ptr<kipl::utilities::ThreadPool> &pool, int N, F f)
+{
+    std::vector<std::vector<size_t>> lists(static_cast<size_t>(N / blockSize) + 1);
+    forBlocks(pool, N, [&](int begin, int end) {
+        f(begin, end, lists[static_cast<size_t>(begin / blockSize)]);
+    });
+
+    std::vector<size_t> all;
+    for (const auto &list : lists)
+        all.insert(all.end(), list.begin(), list.end());
+
+    return all;
+}
+
+}
 
 ReferenceImageCorrection::ReferenceImageCorrection(kipl::interactors::InteractionBase *interactor) :
     logger("ReferenceImageCorrection"),
@@ -2372,41 +2457,43 @@ void ReferenceImageCorrection::PrepareReferences()
     if (!m_bHaveBlackBody) {
 
             if (m_bHaveDarkCurrent) {
-                #pragma omp parallel for
-                for (int i=0; i<N; i++) {
-                    float fProjPixel=pFlat[i]-pDark[i];
-                    if (fProjPixel<=0)
-                        pFlat[i]=0;
-                    else {
-                        if (m_bComputeLogarithm)
-                        {
-                            pFlat[i]=log(fProjPixel)+log(dose);
+                forBlocks(m_threadPool, N, [&](int begin, int end) {
+                    for (int i=begin; i<end; i++) {
+                        float fProjPixel=pFlat[i]-pDark[i];
+                        if (fProjPixel<=0)
+                            pFlat[i]=0;
+                        else {
+                            if (m_bComputeLogarithm)
+                            {
+                                pFlat[i]=log(fProjPixel)+log(dose);
+                            }
+                            else
+                            {
+                                pFlat[i]=fProjPixel*dose;
+                            }
                         }
-                        else
-                        {
-                            pFlat[i]=fProjPixel*dose;
-                        }
-                    }
 
-                }
+                    }
+                });
             }
             else {
-                #pragma omp parallel for
-                for (int i=0; i<N; i++) {
-                    float fProjPixel=pFlat[i];
-                    if (fProjPixel<=0)
-                        pFlat[i]=0;
-                    else {
-                        if (m_bComputeLogarithm)
-                        {
-                            pFlat[i]=log(fProjPixel)+log(dose);
-                        }
-                        else
-                        {
-                            pFlat[i] = fProjPixel*dose;
-                        }
-                        }
-                }
+                forBlocks(m_threadPool, N, [&](int begin, int end) {
+                    for (int i=begin; i<end; i++) {
+                        float fProjPixel=pFlat[i];
+                        if (fProjPixel<=0)
+                            pFlat[i]=0;
+                        else {
+                            if (m_bComputeLogarithm)
+                            {
+                                pFlat[i]=log(fProjPixel)+log(dose);
+                            }
+                            else
+                            {
+                                pFlat[i] = fProjPixel*dose;
+                            }
+                            }
+                    }
+                });
             }
             }
 
@@ -2441,47 +2528,49 @@ void ReferenceImageCorrection::PrepareReferencesBB()
 
 
         if (m_bHaveDarkCurrent) {
-            #pragma omp parallel for
-            for (int i=0; i<N; i++) {
+            forBlocks(m_threadPool, N, [&](int begin, int end) {
+                for (int i=begin; i<end; i++) {
 
 //                if(m_bHaveBBDoseROI && m_bHaveDoseROI) {
 //                    pFlatBB[i]*=(dose/tau); // the OB_BB is already dose corrected
 //                }
-                float fProjPixel=pFlat[i]-pDark[i]-pFlatBB[i];
-                if (fProjPixel<=0)
-                    pFlat[i]=0;
-                else {
-                    if (m_bComputeLogarithm)
-                    {
-                        pFlat[i]=log(fProjPixel)+log(dose);
-                    }
-                    else
-                    {
-                        pFlat[i]=fProjPixel*(dose);
-                    }
-                }
-
-            }
-        }
-        else {
-
-                #pragma omp parallel for
-                for (int i=0; i<N; i++) {
-
-                    float fProjPixel=pFlat[i]-pFlatBB[i];
+                    float fProjPixel=pFlat[i]-pDark[i]-pFlatBB[i];
                     if (fProjPixel<=0)
                         pFlat[i]=0;
                     else {
                         if (m_bComputeLogarithm)
                         {
-                             pFlat[i]=log(fProjPixel)+log(dose);
+                            pFlat[i]=log(fProjPixel)+log(dose);
                         }
                         else
                         {
-                             pFlat[i]=(fProjPixel*dose);
+                            pFlat[i]=fProjPixel*(dose);
                         }
                     }
+
                 }
+            });
+        }
+        else {
+
+                forBlocks(m_threadPool, N, [&](int begin, int end) {
+                    for (int i=begin; i<end; i++) {
+
+                        float fProjPixel=pFlat[i]-pFlatBB[i];
+                        if (fProjPixel<=0)
+                            pFlat[i]=0;
+                        else {
+                            if (m_bComputeLogarithm)
+                            {
+                                 pFlat[i]=log(fProjPixel)+log(dose);
+                            }
+                            else
+                            {
+                                 pFlat[i]=(fProjPixel*dose);
+                            }
+                        }
+                    }
+                });
 
         }
     }
@@ -2511,36 +2600,38 @@ void ReferenceImageCorrection::PrepareReferencesExtBB(){
 
 
         if (m_bHaveDarkCurrent) {
-            #pragma omp parallel for
-            for (int i=0; i<N; i++) {
+            forBlocks(m_threadPool, N, [&](int begin, int end) {
+                for (int i=begin; i<end; i++) {
 
-                float fProjPixel=pFlat[i]-pDark[i]-pFlatBB[i];
-                if (fProjPixel<=0)
-                    pFlat[i]=0;
-                else {
-                    if (m_bComputeLogarithm)
-                        pFlat[i]=log(fProjPixel*(dose));
-                    else
-                        pFlat[i]=(fProjPixel*(dose));
-                }
-
-            }
-        }
-        else {
-
-                #pragma omp parallel for
-                for (int i=0; i<N; i++) {
-
-                    float fProjPixel=pFlat[i]-pFlatBB[i];
+                    float fProjPixel=pFlat[i]-pDark[i]-pFlatBB[i];
                     if (fProjPixel<=0)
                         pFlat[i]=0;
                     else {
                         if (m_bComputeLogarithm)
-                            pFlat[i]=log(fProjPixel*dose);
+                            pFlat[i]=log(fProjPixel*(dose));
                         else
-                            pFlat[i] = fProjPixel*dose;
+                            pFlat[i]=(fProjPixel*(dose));
                     }
+
                 }
+            });
+        }
+        else {
+
+                forBlocks(m_threadPool, N, [&](int begin, int end) {
+                    for (int i=begin; i<end; i++) {
+
+                        float fProjPixel=pFlat[i]-pFlatBB[i];
+                        if (fProjPixel<=0)
+                            pFlat[i]=0;
+                        else {
+                            if (m_bComputeLogarithm)
+                                pFlat[i]=log(fProjPixel*dose);
+                            else
+                                pFlat[i] = fProjPixel*dose;
+                        }
+                    }
+                });
 
         }
     }
@@ -2584,22 +2675,20 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
                             Pdose = computedose(m_DoseBBsample_image);
                         }
 
-                        #pragma omp parallel for firstprivate(pImgBB, pFlat, pDark)
-                        for (int i=0; i<N; i++) {
+                        negPixelList = collectBlocks(m_threadPool, N, [&](int begin, int end, std::vector<size_t> &negPixels) {
+                            for (int i=begin; i<end; i++) {
 
-                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
-                            if (fProjPixel<=transmissionTreshold){
-                                pImg[i] = defaultdose;
+                                float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
+                                if (fProjPixel<=transmissionTreshold){
+                                    pImg[i] = defaultdose;
 
-                                #pragma omp critical
-                                {
-                                    negPixelList.push_back(static_cast<size_t>(i));
+                                    negPixels.push_back(static_cast<size_t>(i));
                                 }
-                            }
-                            else
-                                pImg[i]=pFlat[i]-log(fProjPixel)+log((dose-Pdose)<1 ? 1.0f : (dose-Pdose));
+                                else
+                                    pImg[i]=pFlat[i]-log(fProjPixel)+log((dose-Pdose)<1 ? 1.0f : (dose-Pdose));
 
-                        }
+                            }
+                        });
 
             }
             else {
@@ -2608,21 +2697,19 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
                   float *pImgBB = m_BB_sample_Interpolated.GetDataPtr();
 
 
-                    #pragma omp parallel for firstprivate(pImgBB, pDark)
-                    for (int i=0; i<N; i++) {
+                    negPixelList = collectBlocks(m_threadPool, N, [&](int begin, int end, std::vector<size_t> &negPixels) {
+                        for (int i=begin; i<end; i++) {
 
-                        float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);// to add dose normalization in pImgBB - done
-                        if (fProjPixel<=transmissionTreshold){
+                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);// to add dose normalization in pImgBB - done
+                            if (fProjPixel<=transmissionTreshold){
 //                            pImg[i]=0;
-                            pImg[i] = defaultdose;
-                            #pragma omp critical
-                            {
-                                negPixelList.push_back(static_cast<size_t>(i));
+                                pImg[i] = defaultdose;
+                                negPixels.push_back(static_cast<size_t>(i));
                             }
+                            else
+                               pImg[i]=-log(fProjPixel)+log((dose-Pdose)<1 ? 1.0f : (dose-Pdose)); // yes but what is logdose if there is no open beam?
                         }
-                        else
-                           pImg[i]=-log(fProjPixel)+log((dose-Pdose)<1 ? 1.0f : (dose-Pdose)); // yes but what is logdose if there is no open beam?
-                    }
+                    });
 
             }
         }
@@ -2639,22 +2726,20 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
 
 
 
-                        #pragma omp parallel for firstprivate (pImgBB,pFlat,pDark)
-                        for (int i=0; i<N; i++) {
+                        negPixelList = collectBlocks(m_threadPool, N, [&](int begin, int end, std::vector<size_t> &negPixels) {
+                            for (int i=begin; i<end; i++) {
 
-                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
-                            if (fProjPixel<=transmissionTreshold){
+                                float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
+                                if (fProjPixel<=transmissionTreshold){
     //                                pImg[i]=0;
-                                pImg[i] = defaultdose;
-                                #pragma omp critical
-                                {
-                                    negPixelList.push_back(static_cast<size_t>(i));
+                                    pImg[i] = defaultdose;
+                                    negPixels.push_back(static_cast<size_t>(i));
                                 }
-                            }
-                            else
-                                pImg[i]=pFlat[i]-log(fProjPixel)+log((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice));
+                                else
+                                    pImg[i]=pFlat[i]-log(fProjPixel)+log((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice));
 
-                        }
+                            }
+                        });
 
             }
             else {
@@ -2663,21 +2748,19 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
                   float *pImgBB = m_BB_slice_ext.GetDataPtr();
 
 
-                    #pragma omp parallel for firstprivate(pImgBB, pDark)
-                    for (int i=0; i<N; i++) {
+                    negPixelList = collectBlocks(m_threadPool, N, [&](int begin, int end, std::vector<size_t> &negPixels) {
+                        for (int i=begin; i<end; i++) {
 
-                        float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
-                        if (fProjPixel<=transmissionTreshold) {
+                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
+                            if (fProjPixel<=transmissionTreshold) {
 //                            pImg[i]=0;
-                            pImg[i]= defaultdose;
-                            #pragma omp critical
-                            {
-                                negPixelList.push_back(static_cast<size_t>(i));
+                                pImg[i]= defaultdose;
+                                negPixels.push_back(static_cast<size_t>(i));
                             }
+                            else
+                               pImg[i]=-log(fProjPixel)+log((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice)); // yes but what is logdose if there is no open beam?
                         }
-                        else
-                           pImg[i]=-log(fProjPixel)+log((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice)); // yes but what is logdose if there is no open beam?
-                    }
+                    });
 
             }
         }
@@ -2691,42 +2774,38 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
 
                         float *pImg=img.GetDataPtr();
 
-                        #pragma omp parallel for firstprivate(pFlat,pDark)
-                        for (int i=0; i<N; i++) {
+                        negPixelList = collectBlocks(m_threadPool, N, [&](int begin, int end, std::vector<size_t> &negPixels) {
+                            for (int i=begin; i<end; i++) {
 
-                            float fProjPixel=(pImg[i]-pDark[i]);
-                            if (fProjPixel<=transmissionTreshold){
+                                float fProjPixel=(pImg[i]-pDark[i]);
+                                if (fProjPixel<=transmissionTreshold){
 //                                pImg[i]=0;
-                                pImg[i]= defaultdose;
-                                #pragma omp critical
-                                {
-                                    negPixelList.push_back(static_cast<size_t>(i));
+                                    pImg[i]= defaultdose;
+                                    negPixels.push_back(static_cast<size_t>(i));
                                 }
-                            }
-                            else
-                                pImg[i]=pFlat[i]-log(fProjPixel)+log(dose<=0 ? 1.0f : dose);
+                                else
+                                    pImg[i]=pFlat[i]-log(fProjPixel)+log(dose<=0 ? 1.0f : dose);
 
-                        }
+                            }
+                        });
 
             }
             else {
 
                   float *pImg=img.GetDataPtr();
 
-                    #pragma omp parallel for firstprivate(pDark)
-                    for (int i=0; i<N; i++) {
-                        float fProjPixel=(pImg[i]-pDark[i]);
-                        if (fProjPixel<=transmissionTreshold){
+                    negPixelList = collectBlocks(m_threadPool, N, [&](int begin, int end, std::vector<size_t> &negPixels) {
+                        for (int i=begin; i<end; i++) {
+                            float fProjPixel=(pImg[i]-pDark[i]);
+                            if (fProjPixel<=transmissionTreshold){
 //                            pImg[i]=0;
-                            pImg[i]= defaultdose;
-                            #pragma omp critical
-                            {
-                                negPixelList.push_back(static_cast<size_t>(i));
+                                pImg[i]= defaultdose;
+                                negPixels.push_back(static_cast<size_t>(i));
                             }
+                            else
+                               pImg[i]=-log(fProjPixel)+log(dose<=0 ? 1.0f : dose);
                         }
-                        else
-                           pImg[i]=-log(fProjPixel)+log(dose<=0 ? 1.0f : dose);
-                    }
+                    });
 
             }
         }
@@ -2772,17 +2851,18 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
 
 
-                        #pragma omp parallel for firstprivate(pImgBB, pDark, pFlat)
-                        for (int i=0; i<N; i++) {
+                        forBlocks(m_threadPool, N, [&](int begin, int end) {
+                            for (int i=begin; i<end; i++) {
 
 
-                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
-                            if (fProjPixel<=0)
-                                pImg[i]=0;
-                            else
-                                pImg[i] = fProjPixel/pFlat[i]/((dose-Pdose)<1 ? 1.0f : (dose-Pdose)); // pFlat is already dose corrected
+                                float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);
+                                if (fProjPixel<=0)
+                                    pImg[i]=0;
+                                else
+                                    pImg[i] = fProjPixel/pFlat[i]/((dose-Pdose)<1 ? 1.0f : (dose-Pdose)); // pFlat is already dose corrected
 
-                        }
+                            }
+                        });
 
             }
             else {
@@ -2791,16 +2871,17 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
                   float *pImgBB = m_BB_sample_Interpolated.GetDataPtr();
 
 
-                    #pragma omp parallel for firstprivate(pImgBB, pDark)
-                    for (int i=0; i<N; i++) {
+                    forBlocks(m_threadPool, N, [&](int begin, int end) {
+                        for (int i=begin; i<end; i++) {
 
 
-                        float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);// to add dose normalization in pImgBB - done
-                        if (fProjPixel<=0)
-                            pImg[i]=0;
-                        else
-                            pImg[i] = fProjPixel/((dose-Pdose)<1 ? 1.0f : (dose-Pdose));
-                    }
+                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);// to add dose normalization in pImgBB - done
+                            if (fProjPixel<=0)
+                                pImg[i]=0;
+                            else
+                                pImg[i] = fProjPixel/((dose-Pdose)<1 ? 1.0f : (dose-Pdose));
+                        }
+                    });
 
             }
         }
@@ -2817,16 +2898,17 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
 
 
-                        #pragma omp parallel for firstprivate(pImgBB, pFlat, pDark)
-                        for (int i=0; i<N; i++) {
+                        forBlocks(m_threadPool, N, [&](int begin, int end) {
+                            for (int i=begin; i<end; i++) {
 
 
-                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]); // to add dose normalization in pImgBB - done
-                            if (fProjPixel<=0)
-                                pImg[i]=0;
-                            else
-                                pImg[i] = fProjPixel/pFlat[i]/((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice));
-                        }
+                                float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]); // to add dose normalization in pImgBB - done
+                                if (fProjPixel<=0)
+                                    pImg[i]=0;
+                                else
+                                    pImg[i] = fProjPixel/pFlat[i]/((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice));
+                            }
+                        });
 
             }
             else {
@@ -2835,16 +2917,17 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
                   float *pImgBB = m_BB_slice_ext.GetDataPtr();
 
 
-                    #pragma omp parallel for firstprivate(pImgBB, pDark)
-                    for (int i=0; i<N; i++) {
+                    forBlocks(m_threadPool, N, [&](int begin, int end) {
+                        for (int i=begin; i<end; i++) {
 
 
-                        float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);// to add dose normalization in pImgBB - done
-                        if (fProjPixel<=0)
-                            pImg[i]=0;
-                        else
-                           pImg[i] = fProjPixel/((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice));
-                    }
+                            float fProjPixel=(pImg[i]-pDark[i]-pImgBB[i]);// to add dose normalization in pImgBB - done
+                            if (fProjPixel<=0)
+                                pImg[i]=0;
+                            else
+                               pImg[i] = fProjPixel/((dose-fdose_ext_slice)<1 ? 1.0f : (dose-fdose_ext_slice));
+                        }
+                    });
 
             }
         }
@@ -2858,30 +2941,32 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
                         float *pImg=img.GetDataPtr();
 
-                        #pragma omp parallel for firstprivate(pFlat,pDark)
-                        for (int i=0; i<N; i++) {
+                        forBlocks(m_threadPool, N, [&](int begin, int end) {
+                            for (int i=begin; i<end; i++) {
 
-                            float fProjPixel=(pImg[i]-pDark[i]);
-                            if (fProjPixel<=0)
-                                pImg[i]=0;
-                            else
-                              pImg[i]=fProjPixel/pFlat[i]/(dose<1 ? 1.0f : dose);
+                                float fProjPixel=(pImg[i]-pDark[i]);
+                                if (fProjPixel<=0)
+                                    pImg[i]=0;
+                                else
+                                  pImg[i]=fProjPixel/pFlat[i]/(dose<1 ? 1.0f : dose);
 
-                        }
+                            }
+                        });
 
             }
             else {
 
                   float *pImg=img.GetDataPtr();
 
-                    #pragma omp parallel for firstprivate(pDark)
-                    for (int i=0; i<N; i++) {
-                        float fProjPixel=(pImg[i]-pDark[i]);
-                        if (fProjPixel<=0)
-                            pImg[i]=0;
-                        else
-                           pImg[i]=fProjPixel/(dose<1 ? 1.0f : dose);
-                    }
+                    forBlocks(m_threadPool, N, [&](int begin, int end) {
+                        for (int i=begin; i<end; i++) {
+                            float fProjPixel=(pImg[i]-pDark[i]);
+                            if (fProjPixel<=0)
+                                pImg[i]=0;
+                            else
+                               pImg[i]=fProjPixel/(dose<1 ? 1.0f : dose);
+                        }
+                    });
 
             }
         }
