@@ -1003,3 +1003,48 @@ TEST(kiplMorphologyTest, testRepairHoles)
     kipl::morphology::RepairHoles(img8,plist,kipl::base::eConnectivity::conn8);
     kipl::io::WriteTIFF(img8,"holes_repaired8.tiff");
 }
+
+// Without a valid pixel there is nothing to repair from: the function must return and leave the image as it was.
+TEST(kiplMorphologyTest, testRepairHoles_NoValidPixel)
+{
+    for (auto conn : {kipl::base::eConnectivity::conn4, kipl::base::eConnectivity::conn8})
+    {
+        kipl::base::TImage<float,2> img(std::vector<size_t>{7,5});
+        std::vector<size_t> plist;
+        for (size_t i=0; i<img.Size(); ++i)
+        {
+            img[i] = static_cast<float>(i)-3.0f;
+            plist.push_back(i);
+        }
+        plist.push_back(4UL); // a position may be in the list twice
+
+        kipl::morphology::RepairHoles(img,plist,conn);
+
+        for (size_t i=0; i<img.Size(); ++i)
+            EXPECT_EQ(img[i],static_cast<float>(i)-3.0f) << "pixel " << i;
+    }
+}
+
+// A single valid pixel is enough to repair all others.
+TEST(kiplMorphologyTest, testRepairHoles_OneValidPixel)
+{
+    for (auto conn : {kipl::base::eConnectivity::conn4, kipl::base::eConnectivity::conn8})
+    {
+        for (size_t valid : {0UL, 17UL, 34UL})
+        {
+            kipl::base::TImage<float,2> img(std::vector<size_t>{7,5});
+            std::vector<size_t> plist;
+            for (size_t i=0; i<img.Size(); ++i)
+            {
+                img[i] = i==valid ? 2.5f : -1.0f;
+                if (i!=valid)
+                    plist.push_back(i);
+            }
+
+            kipl::morphology::RepairHoles(img,plist,conn);
+
+            for (size_t i=0; i<img.Size(); ++i)
+                EXPECT_EQ(img[i],2.5f) << "pixel " << i << ", valid pixel " << valid;
+        }
+    }
+}

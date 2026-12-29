@@ -4,6 +4,7 @@
 
 
 #include <list>
+#include <vector>
 
 #include "../repairhole.h"
 #include "../pixeliterator.h"
@@ -22,6 +23,13 @@ void RepairHoles(kipl::base::TImage<T,2> &img, std::vector<size_t> &holelist, ki
     std::list<pair<size_t,T> > processedPixels;
 
     kipl::base::PixelIterator neighborhood(img.dims(), connect);
+
+    // Needed if there is no valid pixel to repair from
+    std::vector<T> originalValues;
+    originalValues.reserve(holelist.size());
+    for (const auto & pixIt : holelist)
+        originalValues.push_back(img[pixIt]);
+
     for (const auto  & pixIt : holelist)
     {
         img[pixIt]=markedPixel;
@@ -65,6 +73,17 @@ void RepairHoles(kipl::base::TImage<T,2> &img, std::vector<size_t> &holelist, ki
             {
                 remainingPixels.push_back(pixPos);
             }
+        }
+
+        if (processedPixels.empty())
+        {
+            // No remaining pixel has a valid neighbor and this will not change: restore their values and stop
+            for (size_t i=0; i<holelist.size(); ++i)
+            {
+                if (img[holelist[i]]==markedPixel)
+                    img[holelist[i]]=originalValues[i];
+            }
+            return;
         }
 
         for (auto & p : processedPixels)

@@ -726,6 +726,27 @@ TEST_F(TestImagingAlgorithms, RefImgCorrection_Copy)
         ASSERT_EQ(a[i],b[i]) << "pixel " << i;
 }
 
+// A projection without signal (e.g. closed shutter) has no pixel to repair the others from: Process must return,
+// with the logarithm of the open beam dose in all pixels.
+TEST_F(TestImagingAlgorithms, RefImgCorrection_NoSignal)
+{
+    using RefCorr = ImagingAlgorithms::ReferenceImageCorrection;
+
+    const std::vector<size_t> dims = {60,40};
+    kipl::base::TImage<float,2> ob(dims), dc(dims), img(dims);
+    ob  = 20000.0f;
+    dc  = 100.0f;
+    img = 100.0f;
+
+    RefCorr corr;
+    corr.SetComputeMinusLog(true);
+    corr.SetReferenceImages(&ob,&dc,false,false,false,1100.0f,100.0f,false,{0,0,dims[0],dims[1]},{0,0,10,10});
+    corr.Process(img,900.0f);
+
+    for (size_t i=0; i<img.Size(); ++i)
+        ASSERT_NEAR(img[i],std::log(1000.0f),1e-5f) << "pixel " << i;
+}
+
 TEST_F(TestImagingAlgorithms, ProjSeriesCorr_Enums)
 {
     {

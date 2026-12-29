@@ -2813,6 +2813,10 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
 
     msg<<"Correcting "<<negPixelList.size()<<" pixels with negative values using repairHoles.";
     logger.message(msg.str());
+
+    if ((N>0) && (negPixelList.size()==static_cast<size_t>(N)))
+        logger.warning("The projection has no pixel with signal. All pixels get the logarithm of the open beam dose.");
+
     kipl::morphology::RepairHoles(img,negPixelList,kipl::base::eConnectivity::conn8);
 
 
