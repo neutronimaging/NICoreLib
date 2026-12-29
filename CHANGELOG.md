@@ -16,6 +16,12 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
 * `ReferenceImageCorrection` (open beam and black body correction) uses kipl's `ThreadPool` instead of OpenMP. Same results;
   parallel on macOS too. The class has a new private member: programs that use it must be compiled again.
 
+### Fixed
+
+* `kipl::morphology::RepairHoles` never returned if the image has no valid pixel. MuhRec would hang on a projection without
+  signal (open beam correction with logarithm); the spot cleaning uses the same function. Now such pixels keep their value,
+  and `ReferenceImageCorrection` writes a warning to the log.
+
 ### Removed
 
 * Commented-out OpenMP code and the old project files (Eclipse, qmake, makefiles, `modules/builder.sh`) of libraries that
