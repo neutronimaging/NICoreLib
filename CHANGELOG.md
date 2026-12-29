@@ -6,7 +6,10 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
-## Unreleased
+## 4.7.0 — 2026-12-29
+
+`ThreadPool::parallel_for` (#37), its first use in `ReferenceImageCorrection` instead of OpenMP (#35), and the fix of an endless
+loop in `RepairHoles` (#36). Programs that use `ReferenceImageCorrection` must be compiled again.
 
 ### Added
 
