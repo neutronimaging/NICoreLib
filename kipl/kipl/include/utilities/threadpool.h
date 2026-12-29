@@ -13,11 +13,90 @@
 #include <queue>
 #include <functional>
 #include <algorithm>
+#include <cstddef>
+#include <exception>
+#include <memory>
+#include <stdexcept>
+#include <vector>
 
 #include "../logging/logger.h"
 
 namespace kipl {
 namespace utilities {
+
+namespace detail {
+
+/// @brief Hands out the blocks of one ThreadPool::parallel_for call and waits for them. For internal use.
+///
+/// Shared by the calling thread and the tasks in the queue: a task may start after the call has returned, it finds no
+/// block then.
+class ParallelForBlocks
+{
+public:
+    explicit ParallelForBlocks(size_t blocks) : m_blocks(blocks) {}
+
+    /// @brief Processes blocks until none is left
+    /// @param f Called as f(block number)
+    template<class F>
+    void work(F &f) noexcept
+    {
+        size_t block = 0;
+        while (next(block))
+        {
+            std::exception_ptr error;
+            try {
+                f(block);
+            }
+            catch (...) {
+                error = std::current_exception();
+            }
+            finished(error);
+        }
+    }
+
+    /// @brief Waits for the blocks that other threads still process. Call it after work().
+    /// @throws the first exception from a block
+    void wait()
+    {
+        std::unique_lock<std::mutex> lock(m_mutex);
+        m_done.wait(lock, [this] { return m_running == 0; });
+        if (m_error)
+            std::rethrow_exception(m_error);
+    }
+
+private:
+    bool next(size_t &block)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_next == m_blocks)
+            return false;
+        block = m_next++;
+        ++m_running;
+        return true;
+    }
+
+    void finished(const std::exception_ptr &error)
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (error)
+        {
+            if (!m_error)
+                m_error = error;
+            m_next = m_blocks; // start no new blocks
+        }
+        if (--m_running == 0)
+            m_done.notify_all();
+    }
+
+    const size_t m_blocks;
+    size_t m_next = 0;
+    size_t m_running = 0;
+    std::exception_ptr m_error;
+    std::mutex m_mutex;
+    std::condition_variable m_done;
+};
+
+}
 
 /// @brief A generic thread pool that processes submitted tasks in available threads 
 class KIPLSHARED_EXPORT ThreadPool 
@@ -84,6 +163,58 @@ public:
         }
         this->barrier();
     }   
+
+    /// @brief Calls f(first, last) for blocks of the range [begin, end), in parallel. Returns when all blocks are finished.
+    /// @tparam F lambda function template
+    /// @param begin First index
+    /// @param end Index after the last one. Nothing is done if it is not larger than begin.
+    /// @param block_size Indices per block; the last block may be smaller. A block should take much longer than starting
+    ///        a task: many pixels, or one slice.
+    /// @param f Called as f(size_t first, size_t last), from several threads at the same time
+    ///
+    /// The blocks depend only on begin, end and block_size, not on the number of threads. Sums per block, added in the
+    /// order of the blocks, are therefore reproducible.
+    ///
+    /// The calling thread processes blocks too, and at most pool_size() threads work at the same time. The call waits only
+    /// for its own blocks: several threads can use the same pool, and f may call parallel_for of the same pool. f must not
+    /// call barrier().
+    ///
+    /// If f throws, no new blocks are started and the first exception is thrown to the caller when the running blocks are
+    /// finished.
+    /// @throws std::invalid_argument if block_size is 0
+    template<class F>
+    void parallel_for(size_t begin, size_t end, size_t block_size, F &&f) {
+        if (block_size == 0)
+            throw std::invalid_argument("ThreadPool::parallel_for: the block size must be larger than 0");
+
+        if (end <= begin)
+            return;
+
+        const size_t size   = end - begin;
+        const size_t blocks = size / block_size + (size % block_size != 0 ? 1 : 0);
+
+        auto process = [&f, begin, end, block_size](size_t block) {
+            const size_t first = begin + block * block_size;
+            f(first, first + (std::min)(block_size, end - first));
+        };
+
+        auto state = std::make_shared<detail::ParallelForBlocks>(blocks);
+
+        // The tasks use process only while they have a block, and this function waits for these blocks
+        const size_t workers = (std::min)(blocks, this->pool_size());
+        for (size_t i = 1; i < workers; ++i)
+        {
+            try {
+                this->enqueue([state, &process] { state->work(process); });
+            }
+            catch (...) {
+                break; // not enough memory for a task: the threads that have one do the work
+            }
+        }
+
+        state->work(process);
+        state->wait();
+    }
 
     ~ThreadPool();
 

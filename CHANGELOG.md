@@ -8,6 +8,12 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
 
 ## Unreleased
 
+### Added
+
+* `kipl::utilities::ThreadPool::parallel_for(begin, end, block_size, f)` calls `f(first, last)` for blocks of an index range
+  in parallel and returns when they are finished. The blocks do not depend on the number of threads, exceptions reach the
+  caller, and several threads or nested calls can use the same pool (neutronimaging/imagingsuite#855, points 2 and 3).
+
 ### Changed
 
 * The Conan recipe describes the folders of a checkout, so other projects can use it with `conan editable add`

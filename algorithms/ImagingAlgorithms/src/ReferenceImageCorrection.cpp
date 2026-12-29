@@ -6,9 +6,7 @@
 #include <list>
 #include <algorithm>
 #include <numeric>
-#include <exception>
 #include <memory>
-#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -46,34 +44,6 @@ namespace {
 /// Pixels per task. A task has to take much longer than its hand-over to a thread.
 const int blockSize = 32768;
 
-/// Keeps the first exception thrown in the tasks of a thread pool. An exception that leaves a task terminates the program.
-class TaskExceptions
-{
-public:
-    template <typename F>
-    void run(F &&f) noexcept
-    {
-        try {
-            f();
-        }
-        catch (...) {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            if (!m_first)
-                m_first = std::current_exception();
-        }
-    }
-
-    /// Call when all tasks are finished
-    void rethrow()
-    {
-        if (m_first)
-            std::rethrow_exception(m_first);
-    }
-private:
-    std::mutex m_mutex;
-    std::exception_ptr m_first;
-};
-
 /// Calls f(begin, end) for blocks of the pixels 0..N-1, in parallel if there is more than one block. The blocks do not
 /// depend on the number of threads.
 /// @param pool Created when it is needed for the first time, one thread per core
@@ -89,16 +59,9 @@ void forBlocks(std::shared_ptr<kipl::utilities::ThreadPool> &pool, int N, F f)
     if (!pool)
         pool = std::make_shared<kipl::utilities::ThreadPool>(std::max(1u, std::thread::hardware_concurrency()));
 
-    TaskExceptions exceptions;
-    for (int begin = 0; begin < N; begin += std::min(blockSize, N - begin))
-    {
-        const int end = begin + std::min(blockSize, N - begin);
-        pool->enqueue([&f, &exceptions, begin, end] {
-            exceptions.run([&] { f(begin, end); });
-        });
-    }
-    pool->barrier();
-    exceptions.rethrow();
+    pool->parallel_for(0, static_cast<size_t>(N), static_cast<size_t>(blockSize), [&f](size_t begin, size_t end) {
+        f(static_cast<int>(begin), static_cast<int>(end));
+    });
 }
 
 /// As forBlocks, with f(begin, end, list): each block has its own list
