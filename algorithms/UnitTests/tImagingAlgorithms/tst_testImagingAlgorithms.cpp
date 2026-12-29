@@ -6,6 +6,7 @@
 #include <sstream>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -580,6 +581,149 @@ TEST_F(TestImagingAlgorithms, RefImgCorrection_enums)
     em=static_cast<ImagingAlgorithms::ReferenceImageCorrection::eMaskCreationMethod>(9999);
     ASSERT_THROW(enum2string(em), ImagingException);
     ASSERT_THROW(string2enum("flipfolp",em), ImagingException);
+}
+
+// Correction of a projection with several blocks of pixels (ReferenceImageCorrection processes blocks in parallel).
+// Compared with the formulas of the correction, for all kinds of black body correction.
+TEST_F(TestImagingAlgorithms, RefImgCorrection_Values)
+{
+    using RefCorr = ImagingAlgorithms::ReferenceImageCorrection;
+
+    const std::vector<size_t> dims = {500,300};
+    const size_t N      = dims[0]*dims[1];
+    const float doseOB  = 1100.0f;
+    const float doseDC  = 100.0f;
+    const float dose    = 900.0f;
+    const float bbOB    = 40.0f;
+    const float bbImg   = 30.0f;
+    const float bbDose  = 20.0f;
+
+    // Pixels without signal, not beside each other: at the borders of the image and of possible blocks
+    const std::vector<size_t> dead = {0UL, 32767UL, 65536UL, 70007UL, 98304UL, N-1};
+
+    enum class BB { none, polynomial, external };
+    for (bool logarithm : {true, false})
+    {
+        for (BB bb : {BB::none, BB::polynomial, BB::external})
+        {
+            SCOPED_TRACE(testing::Message() << "logarithm " << logarithm << ", black body " << static_cast<int>(bb));
+
+            kipl::base::TImage<float,2> ob(dims), dc(dims), img(dims), extOB(dims), extImg(dims);
+            for (size_t i=0; i<N; ++i)
+            {
+                dc[i]  = 100.0f + static_cast<float>(i % 7);
+                ob[i]  = 20000.0f + static_cast<float>(i % 1013);
+                img[i] = 10000.0f + static_cast<float>(i % 997);
+            }
+            for (auto i : dead)
+                img[i] = 0.0f;
+            extOB  = bbOB;
+            extImg = bbImg;
+
+            std::vector<double> expected(N);
+            const double obScatter  = bb==BB::none ? 0.0 : bbOB;
+            const double imgScatter = bb==BB::none ? 0.0 : bbImg;
+            // The dose of the scattered neutrons: from the interpolated images (polynomial) or given (external)
+            const double obDose     = doseOB - doseDC - (bb==BB::none ? 0.0 : (bb==BB::polynomial ? bbOB  : bbDose));
+            const double imgDose    = dose            - (bb==BB::none ? 0.0 : (bb==BB::polynomial ? bbImg : bbDose));
+            for (size_t i=0; i<N; ++i)
+            {
+                const double transmission = ((img[i]-dc[i]-imgScatter)/imgDose)/((ob[i]-dc[i]-obScatter)/obDose);
+                expected[i] = logarithm ? -std::log(transmission) : transmission;
+            }
+
+            RefCorr corr;
+            corr.SetInterpolationMethod(RefCorr::Polynomial);
+            corr.SetComputeMinusLog(logarithm);
+            corr.SetPBvariante(true);
+            corr.SetTau(1.0f);
+            if (bb==BB::polynomial)
+            {
+                float angles[4] = {0.0f, 360.0f, 0.0f, 360.0f};
+                float parOB[6]  = {bbOB,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+                float parImg[6] = {bbImg, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+                corr.SetAngles(angles,1,1);
+                corr.SetDoseList({1.0f});
+                corr.SetInterpParameters(parOB,parImg,1,1,RefCorr::Average);
+            }
+            if (bb==BB::external)
+            {
+                float d1 = bbDose, d2 = bbDose;
+                corr.SetExternalBBimages(extOB,extImg,d1,d2);
+            }
+            corr.SetReferenceImages(&ob,&dc,bb==BB::polynomial,bb==BB::external,true,doseOB,doseDC,false,
+                                    {0,0,dims[0],dims[1]},{0,0,50,50});
+
+            kipl::base::TImage<float,3> stack(std::vector<size_t>{dims[0],dims[1],2UL});
+            for (size_t z=0; z<2; ++z)
+                std::copy_n(img.GetDataPtr(),N,stack.GetLinePtr(0,z));
+            std::vector<float> doses = {dose, dose};
+            // The second projection has the same black body parameters
+            if (bb==BB::polynomial)
+            {
+                kipl::base::TImage<float,3> single(std::vector<size_t>{dims[0],dims[1],1UL});
+                for (size_t z=0; z<2; ++z)
+                {
+                    std::copy_n(img.GetDataPtr(),N,single.GetDataPtr());
+                    corr.Process(single,doses.data());
+                    std::copy_n(single.GetDataPtr(),N,stack.GetLinePtr(0,z));
+                }
+            }
+            else
+                corr.Process(stack,doses.data());
+
+            const float *res = stack.GetDataPtr();
+            double maxDiff = 0.0;
+            for (size_t i=0; i<N; ++i)
+            {
+                if (std::find(dead.begin(),dead.end(),i)==dead.end())
+                    maxDiff = std::max(maxDiff,std::abs(static_cast<double>(res[i])-expected[i]));
+                ASSERT_EQ(res[i],res[i+N]) << "pixel " << i << ": the second projection differs";
+            }
+            // Single precision, values up to 1.0; the logarithm is a sum of terms up to 10
+            EXPECT_LT(maxDiff,5e-6);
+            std::cout << "[measured] largest difference to the formula " << maxDiff << "\n";
+
+            for (auto i : dead)
+            {
+                if (logarithm)  // replaced by the mean of the neighbours, all between 0.4 and 0.9
+                {
+                    EXPECT_GT(res[i],0.4f) << "pixel " << i;
+                    EXPECT_LT(res[i],0.9f) << "pixel " << i;
+                }
+                else
+                    EXPECT_EQ(res[i],0.0f) << "pixel " << i;
+            }
+        }
+    }
+}
+
+// Copies share the threads: both must give the same result, also after the original is gone.
+TEST_F(TestImagingAlgorithms, RefImgCorrection_Copy)
+{
+    using RefCorr = ImagingAlgorithms::ReferenceImageCorrection;
+
+    const std::vector<size_t> dims = {400,300};
+    kipl::base::TImage<float,2> ob(dims), dc(dims), img(dims);
+    for (size_t i=0; i<img.Size(); ++i)
+        img[i] = 5000.0f + static_cast<float>(i % 991);
+    ob = 20000.0f;
+    dc = 100.0f;
+
+    auto original = std::make_unique<RefCorr>();
+    original->SetReferenceImages(&ob,&dc,false,false,false,1100.0f,100.0f,false,{0,0,dims[0],dims[1]},{0,0,50,50});
+
+    kipl::base::TImage<float,2> a(dims), b(dims);
+    std::copy_n(img.GetDataPtr(),img.Size(),a.GetDataPtr());
+    std::copy_n(img.GetDataPtr(),img.Size(),b.GetDataPtr());
+
+    original->Process(a,900.0f);
+    RefCorr copy = *original;
+    original.reset();
+    copy.Process(b,900.0f);
+
+    for (size_t i=0; i<img.Size(); ++i)
+        ASSERT_EQ(a[i],b[i]) << "pixel " << i;
 }
 
 TEST_F(TestImagingAlgorithms, ProjSeriesCorr_Enums)
