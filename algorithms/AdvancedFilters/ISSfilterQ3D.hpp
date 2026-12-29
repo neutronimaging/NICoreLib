@@ -153,7 +153,6 @@ T ISSfilterQ3D<T>::_SolveIterationSSE(kipl::base::TImage<T,3> &img)
     {
         #pragma omp parallel reduction(+:sum2)
         {
-        //	int TID=omp_get_thread_num();
             ptrdiff_t N=(img.Size()+3)/4;
             __m128 tempFU;
             __m128 xTau      = _mm_set1_ps(fTau);
@@ -192,7 +191,6 @@ T ISSfilterQ3D<T>::_SolveIterationSSE(kipl::base::TImage<T,3> &img)
     if (m_eRegularization == advancedfilters::RegularizationTV2) {
         #pragma omp parallel reduction(+:sum2)
         {
-        //	int TID=omp_get_thread_num();
             ptrdiff_t N=(img.Size()+3)/4;
             __m128 tempFU;
             __m128 xTau      = _mm_set1_ps(fTau);
@@ -277,7 +275,6 @@ T ISSfilterQ3D<T>::_SolveIteration(kipl::base::TImage<T,3> &img)
         #pragma omp parallel reduction(+:sum2)
         {
             double localsum=0.0;
-            // int TID=omp_get_thread_num();
             long long int N=img.Size();
             T tempFU;
             T fTau=static_cast<T>(m_dTau);

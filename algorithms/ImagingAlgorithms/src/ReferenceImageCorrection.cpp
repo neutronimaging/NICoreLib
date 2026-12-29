@@ -2576,7 +2576,6 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
 
 
             if (m_bHaveOpenBeam) {
-    //                #pragma omp parallel for firstprivate(pFlat,pDark)
 
                         float *pImg=img.GetDataPtr();
                         float *pImgBB = m_BB_sample_Interpolated.GetDataPtr();
@@ -2604,7 +2603,6 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
 
             }
             else {
-    //            #pragma omp parallel for firstprivate(pDark)
 
                   float *pImg=img.GetDataPtr();
                   float *pImgBB = m_BB_sample_Interpolated.GetDataPtr();
@@ -2634,7 +2632,6 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
 
 
             if (m_bHaveOpenBeam) {
-    //                #pragma omp parallel for firstprivate(pFlat,pDark)
 
                         float *pImg=img.GetDataPtr();
                         float *pImgBB = m_BB_slice_ext.GetDataPtr();
@@ -2661,7 +2658,6 @@ int ReferenceImageCorrection:: ComputeLogNorm(kipl::base::TImage<float,2> &img, 
 
             }
             else {
-    //            #pragma omp parallel for firstprivate(pDark)
 
                   float *pImg=img.GetDataPtr();
                   float *pImgBB = m_BB_slice_ext.GetDataPtr();
@@ -2764,7 +2760,6 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
 
             if (m_bHaveOpenBeam) {
-    //                #pragma omp parallel for firstprivate(pFlat,pDark)
 
                         float *pImg=img.GetDataPtr();
                         float *pImgBB = m_BB_sample_Interpolated.GetDataPtr();
@@ -2791,7 +2786,6 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
             }
             else {
-    //            #pragma omp parallel for firstprivate(pDark)
 
                   float *pImg=img.GetDataPtr();
                   float *pImgBB = m_BB_sample_Interpolated.GetDataPtr();
@@ -2816,7 +2810,6 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
 
             if (m_bHaveOpenBeam) {
-    //                #pragma omp parallel for firstprivate(pFlat,pDark)
 
                         float *pImg=img.GetDataPtr();
                         float *pImgBB = m_BB_slice_ext.GetDataPtr();
@@ -2837,7 +2830,6 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
             }
             else {
-    //            #pragma omp parallel for firstprivate(pDark)
 
                   float *pImg=img.GetDataPtr();
                   float *pImgBB = m_BB_slice_ext.GetDataPtr();
@@ -2879,7 +2871,6 @@ void ReferenceImageCorrection::ComputeNorm(kipl::base::TImage<float,2> &img, flo
 
             }
             else {
-    //            #pragma omp parallel for firstprivate(pDark)
 
                   float *pImg=img.GetDataPtr();
 

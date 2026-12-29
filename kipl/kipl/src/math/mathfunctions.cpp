@@ -49,7 +49,6 @@ namespace kipl { namespace math {
 //	}
 //#else
 //	size_t i=0;
-//	#pragma omp parallel for firstprivate(exponent)
 //	for (i=0; i<N; i++) {
 //		data[i]=pow(data[i],exponent);
 //	}

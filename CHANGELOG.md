@@ -13,6 +13,11 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
 * The Conan recipe describes the folders of a checkout, so other projects can use it with `conan editable add`
   (imagingsuite's README, *Working on NICoreLib or NIGUILib at the same time*). The package is unchanged.
 
+### Removed
+
+* Commented-out OpenMP code and the old project files (Eclipse, qmake, makefiles, `modules/builder.sh`) of libraries that
+  CMake builds. The compiled code is the same.
+
 ## 4.6.4 — 2026-12-27
 
 Fixes of the weighted average in `AverageImage` (#30). The other library code is that of 4.6.3.

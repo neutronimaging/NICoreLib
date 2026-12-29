@@ -10,7 +10,7 @@ every change made with AI assistance (section 6).
 | Responsible maintainer | Anders Kaestner, PSI – Laboratory for Neutron Scattering and Imaging |
 | AI system | Claude (Anthropic), used through Claude Code; model identifier `claude-opus-5-5` (from the commit trailers; the serving model can differ from the configured one) |
 | Period | November 2026 – (ongoing) |
-| Last updated | 2026-12-17 |
+| Last updated | 2026-12-28 |
 
 ## 1. Summary
 
@@ -169,4 +169,5 @@ python.org (non-conda) Python; `conan editable` use on Linux and Windows; macOS 
 | 2026-12-27 | 64eef52 | fix neutronimaging/imagingsuite#819 (weighted average sometimes unreliable) | `StdDevFilter` in double precision (protected `BoxFilter` works on `double` now); weights of the weighted average checked: not finite pixels, unknown and zero deviations; `setWindowSize` used; MAD weighted average without not finite pixels; five tests; `CHANGELOG.md` | section 3 row *`AverageImage` weighted average and `StdDevFilter`* |
 | 2026-12-27 | 1da1d92 | prepare release 4.6.4 with the fix of the weighted average for imagingsuite | `CMakeLists.txt` fallback version 4.6.4; `CHANGELOG.md`: *Unreleased* becomes 4.6.4 (2026-12-27); README version examples 4.6.4; section 3: CI result of #30 and row *release preparation 4.6.4* | section 3 row *release preparation 4.6.4*; the tag is the maintainer's decision and not created |
 | 2026-12-27 | 4163950 | record the release of 4.6.4 (tag `v4.6.4` on 406869f and GitHub release created by Claude on the maintainer's request) | section 3 row *Release build and Cloudsmith upload from the pushed tag `v4.6.4`*; commit hash of the release-preparation row | run 52124227024, imagingsuite run 52284547921 and the `nicorelib-release` listing |
-| 2026-12-28 | (this commit) | test and repair the workflow with local checkouts (roadmap #D5) | `conanfile.py`: folders of the checkout in `layout()`; `CHANGELOG.md` | section 3 row *Checkout used by another project* |
+| 2026-12-28 | a9e7924 | test and repair the workflow with local checkouts (roadmap #D5) | `conanfile.py`: folders of the checkout in `layout()`; `CHANGELOG.md` | section 3 row *Checkout used by another project* |
+| 2026-12-28 | (this commit) | remove OpenMP leftovers (imagingsuite roadmap #T9, step 1) | commented-out OpenMP code in nine files (two whole blocks: an old `Histogram`, a loop in `medianfilter.hpp`); Eclipse and qmake files, makefiles, `modules/builder.sh` (Qt 5.6); active OpenMP loops and the IDL programs (`idl/*.pro`) kept; `CHANGELOG.md` | only comment lines removed from code; macOS arm64 locally: 265 tests, none failed, 14 skipped; imagingsuite with this checkout: reference reconstruction within tolerance (7.8e-5). Linux and Windows not run |

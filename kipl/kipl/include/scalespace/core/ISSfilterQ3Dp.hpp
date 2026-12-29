@@ -121,7 +121,6 @@ T ISSfilterQ3Dp<T>::_SolveIterationSSE(kipl::base::TImage<T,3> &img)
 			*rv=_mm_add_ps(*rv,_mm_mul_ps(tempFU,xTauAlpha));
 		}
 
-//        #pragma omp for
 //        for (i=0; i<N ; i++) {
 //			// tempFU=pF[i]-pU[i];
 //
@@ -262,7 +261,6 @@ int ISSfilterQ3Dp<T>::_P(kipl::base::TImage<T,3> &img, kipl::base::TImage<T,3> &
 			}
 		}
 
-	//	#pragma omp barrier // Ensure that all threads are ready to process the last slice
 		if (TID<nthreads-1) {
 			dx_queue.push_back(dx_boundary[TID+1]);
 			dy_queue.push_back(dy_boundary[TID+1]);
