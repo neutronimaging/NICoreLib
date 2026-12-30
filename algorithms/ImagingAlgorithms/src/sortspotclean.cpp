@@ -6,7 +6,6 @@
 #include <base/tsubimage.h>
 #include <base/kiplenums.h>
 #include <base/textractor.h>
-#include <math/linfit.h>
 #include <math/statistics.h>
 #include <morphology/repairhole.h>
 #include <segmentation/thresholds.h>
@@ -16,6 +15,8 @@
 #include <iostream>
 #include <limits>
 #include <mutex>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -41,6 +42,35 @@ void replaceInfNaN(kipl::base::TImage<float,2> &img)
 
     for (const auto &idx : badList)
         img[idx] = maxval;
+}
+
+/// Line a+b*x with the least squared distance to y at x = x0, x0+1, x0+2, ...
+///
+/// Calculated directly because it runs in several threads at the same time: the C version of LAPACK in OpenBLAS (used where
+/// it is built without a Fortran compiler) calculates its machine constants at the first call without a lock. Threads that
+/// call it first at the same time can get wrong constants and thus NaN (kipl::math::polyFit uses LAPACK).
+/// @return a, b
+std::pair<double,double> fitLine(const std::vector<float> &y, size_t x0)
+{
+    if (y.empty())
+        return {0.0, 0.0};
+
+    const double N       = static_cast<double>(y.size());
+    const double centerX = 0.5*(N-1.0);
+
+    double sumY  = 0.0;
+    double sumXY = 0.0; // x relative to the center: the sum of x is zero
+    for (size_t i=0; i<y.size(); ++i)
+    {
+        const double val = static_cast<double>(y[i]);
+        sumY  += val;
+        sumXY += (static_cast<double>(i)-centerX)*val;
+    }
+
+    const double sumXX = N*(N*N-1.0)/12.0;
+    const double slope = y.size()>1 ? sumXY/sumXX : 0.0;
+
+    return {sumY/N - slope*(static_cast<double>(x0)+centerX), slope};
 }
 
 /// Keeps the first exception thrown in the tasks of a thread pool. An exception that leaves a task terminates the program.
@@ -327,26 +357,21 @@ std::vector<size_t> SortSpotClean::findSpots(kipl::base::TImage<float,2>& image,
 
     size_t N = endIdx - startIdx;
 
-    std::vector<float> x(N);
     std::vector<float> y(N);
 
     float * pData = image.GetDataPtr();
     for (size_t i = 0UL; i < N; ++i)
     {
-        size_t idx = idxSort[i+startIdx];
-        float val  = pData[idx];
-
-        x[i] = static_cast<float>(i+startIdx);
-        y[i] = val;
+        y[i] = pData[idxSort[i+startIdx]];
     }
 
-    auto fitCoeffs = kipl::math::polyFit(x, y, 1);
+    const auto [offset, slope] = fitLine(y, startIdx);
 
     kipl::math::Statistics stats;
 
     for (size_t i = startIdx; i < endIdx; ++i)
     {
-        float fittedVal = fitCoeffs[0] + fitCoeffs[1] * static_cast<float>(i);
+        float fittedVal = static_cast<float>(offset + slope * static_cast<double>(i));
         stats.put(std::fabs(pData[idxSort[i]] - fittedVal));
     }    
 
@@ -367,7 +392,7 @@ std::vector<size_t> SortSpotClean::findSpots(kipl::base::TImage<float,2>& image,
 
     for (size_t i = 0UL; i < startIdx; ++i)
     {
-        float fittedVal = fitCoeffs[0] + fitCoeffs[1] * static_cast<float>(i);
+        float fittedVal = static_cast<float>(offset + slope * static_cast<double>(i));
         if (std::fabs(pData[idxSort[i]] - fittedVal) > th)
         {
             spotPositions.push_back(idxSort[i]);
@@ -376,7 +401,7 @@ std::vector<size_t> SortSpotClean::findSpots(kipl::base::TImage<float,2>& image,
 
     for (size_t i = endIdx; i < image.Size(); ++i)
     {
-        float fittedVal = fitCoeffs[0] + fitCoeffs[1] * static_cast<float>(i);
+        float fittedVal = static_cast<float>(offset + slope * static_cast<double>(i));
         if (std::fabs(pData[idxSort[i]] - fittedVal) > th)
         {
             spotPositions.push_back(idxSort[i]);
