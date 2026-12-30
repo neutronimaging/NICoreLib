@@ -28,6 +28,10 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
   signal (open beam correction with logarithm); the spot cleaning uses the same function. Now such pixels keep their value,
   and `ReferenceImageCorrection` writes a warning to the log.
 
+* `SortSpotClean` with several threads sometimes stopped with "solve(): solution not found" on Windows. Threads that used
+  LAPACK for the first time at the same moment could get wrong machine constants. The straight line is now calculated
+  without LAPACK; same results, and faster with threads.
+
 ### Removed
 
 * Commented-out OpenMP code and the old project files (Eclipse, qmake, makefiles, `modules/builder.sh`) of libraries that

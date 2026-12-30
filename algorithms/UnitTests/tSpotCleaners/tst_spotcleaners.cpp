@@ -432,6 +432,58 @@ TEST_F(TestSpotCleaners, SortSpotClean_ThreadedException)
     EXPECT_NEAR(img[pos],1.005f,0.01f);
 }
 
+// The threshold is the distance to a line through the sorted pixels: 0.4 is kept, 0.6 is a spot.
+TEST_F(TestSpotCleaners, SortSpotClean_LineFit)
+{
+    const std::vector<size_t> dims = {64UL,64UL};
+    const size_t N = dims[0]*dims[1];
+    auto position = [N](size_t i) { return (i*7919UL)%N; }; // neighbors in the sorted list are not neighbors in the image
+
+    for (bool bright : {true, false})
+    {
+        SCOPED_TRACE(bright ? "bright spots" : "dark spots");
+        kipl::base::TImage<float,2> img(dims);
+        for (size_t i=0; i<N; ++i)
+            img[position(i)] = 1.0f + 0.001f*static_cast<float>(i);
+
+        const size_t kept  = position(bright ? N-2UL : 1UL);
+        const size_t spot  = position(bright ? N-1UL : 0UL);
+        const float  sign  = bright ? 1.0f : -1.0f;
+        const float  value = img[kept] + sign*0.4f;
+        img[kept]  = value;
+        img[spot] += sign*0.6f;
+        const float before = img[spot];
+
+        ImagingAlgorithms::SortSpotClean cleaner(false,32UL,false);
+        cleaner.process(img,0.95f,0.5f,
+                        bright ? ImagingAlgorithms::eSortSpotQuantile::BrightSpots : ImagingAlgorithms::eSortSpotQuantile::DarkSpots,
+                        ImagingAlgorithms::eSortSpotThresholdMethod::Absolute);
+        EXPECT_EQ(img[kept],value);
+        EXPECT_NE(img[spot],before);
+    }
+}
+
+// Many threaded runs, each must give the result of one thread. On Windows the line fit sometimes failed when several
+// threads used LAPACK for the first time at the same moment.
+TEST_F(TestSpotCleaners, SortSpotClean_ThreadedRepeated)
+{
+    size_t pos=0UL;
+    const std::vector<size_t> dims = {128UL,128UL};
+    auto reference=makeSpotImage<2>(dims,5.0f,pos);
+    ImagingAlgorithms::SortSpotClean single(true,32UL,false);
+    single.process(reference,0.95f,3.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots);
+    EXPECT_NEAR(reference[pos],1.005f,0.01f);
+
+    for (int repeat=0; repeat<50; ++repeat)
+    {
+        auto img=makeSpotImage<2>(dims,5.0f,pos);
+        ImagingAlgorithms::SortSpotClean cleaner(true,32UL,true);
+        ASSERT_NO_THROW(cleaner.process(img,0.95f,3.0f,ImagingAlgorithms::eSortSpotQuantile::BrightSpots));
+        for (size_t i=0; i<img.Size(); ++i)
+            ASSERT_EQ(img[i],reference[i]) << "run " << repeat << ", pixel " << i;
+    }
+}
+
 TEST_F(TestSpotCleaners, SortSpotClean_ConnectivityIsUsed)
 {
     for (bool patches : {false, true})
