@@ -6,10 +6,11 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
-## 4.7.0 — 2026-12-29
+## 4.7.0 — 2026-12-30
 
-`ThreadPool::parallel_for` (#37), its first use in `ReferenceImageCorrection` instead of OpenMP (#35), and the fix of an endless
-loop in `RepairHoles` (#36). Programs that use `ReferenceImageCorrection` must be compiled again.
+`ThreadPool::parallel_for` (#37), its first use in `ReferenceImageCorrection` instead of OpenMP (#35), and fixes of an endless
+loop in `RepairHoles` (#36) and of an occasional error of `SortSpotClean` with threads on Windows (#39). Programs that use
+`ReferenceImageCorrection` must be compiled again.
 
 ### Added
 
@@ -30,6 +31,10 @@ loop in `RepairHoles` (#36). Programs that use `ReferenceImageCorrection` must b
 * `kipl::morphology::RepairHoles` never returned if the image has no valid pixel. MuhRec would hang on a projection without
   signal (open beam correction with logarithm); the spot cleaning uses the same function. Now such pixels keep their value,
   and `ReferenceImageCorrection` writes a warning to the log.
+
+* `SortSpotClean` with several threads sometimes stopped with "solve(): solution not found" on Windows. Threads that used
+  LAPACK for the first time at the same moment could get wrong machine constants. The straight line is now calculated
+  without LAPACK; same results, and faster with threads.
 
 ### Removed
 
