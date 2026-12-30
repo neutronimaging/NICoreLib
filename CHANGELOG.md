@@ -6,6 +6,19 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+### Changed
+
+* The description of `kipl::base::HistogramOpt` says that it is experimental test code and that `Histogram` is the function to
+  use.
+
+### Removed
+
+* `kipl::base::eThreadingMethod` (`threadingSTL`, `threadingOpenMP`) with `enum2string`, `string2enum` and the stream operator.
+  NICoreLib did not use it. It selected the version of MuhRec's back-projector, which only has threads now. Programs that use
+  the enum, such as MuhRec up to 4.6.1, do not compile with this version.
+
 ## 4.7.1 — 2026-12-31
 
 Bug fix release (#42). The interface is unchanged.
