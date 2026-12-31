@@ -2,6 +2,7 @@
 #include "../include/tomocenter.h"
 
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 #include <vector>
 #include <map>
@@ -16,6 +17,16 @@
 #include "../include/ImagingException.h"
 
 namespace ImagingAlgorithms {
+
+namespace {
+// Position of the axis from the best match of the lines at 0 and 180 degrees. An object at x in the first line is at
+// 2*axis-x in the second, i.e. at N-1-2*axis+x in the mirrored one. Pixel len+x matches the mirrored pixel pos+x.
+double axisPosition(size_t N, size_t len, size_t pos)
+{
+    return 0.5*(static_cast<double>(N)-1.0+static_cast<double>(len)-static_cast<double>(pos));
+}
+}
+
 TomoCenter::TomoCenter() :
     logger("TomoCenter"),
     roi{0,0,0,0},
@@ -213,16 +224,24 @@ float TomoCenter::CorrelationCenter()
         const float * const p0   = limg0.GetLinePtr(y)+len;
         const float * const p180 = limg180.GetLinePtr(y);
 
+        // Normalized: the plain product is largest where the signal is strong, not where the lines match
+        const double n     = static_cast<double>(len);
+        const double mean0 = std::accumulate(p0,p0+len,0.0)/n;
         for (size_t idx=0; idx<2*len; idx++ ) {
-            corr[idx]=0.0f;
+            const double mean180 = std::accumulate(p180+idx,p180+idx+len,0.0)/n;
+            double covariance = 0.0;
+            double variance   = 0.0;
             for (size_t x=0; x<len; x++) {
-                corr[idx]+=p0[x]*p180[idx+x];
+                const double d = static_cast<double>(p180[idx+x])-mean180;
+                covariance += (static_cast<double>(p0[x])-mean0)*d;
+                variance   += d*d;
             }
+            corr[idx] = variance>0.0 ? static_cast<float>(covariance/std::sqrt(variance)) : 0.0f;
         }
         size_t pos=0;
         for (size_t i=1; i<2*len; i++)
             if (corr[pos]<corr[i]) pos=i;
-        double value=0.5*((static_cast<double>(pos)-static_cast<double>(len))+(static_cast<double>(limg0.Size(0))));
+        double value=axisPosition(limg0.Size(0),len,pos);
 
         if (bSavePoints)
             cogfile<<y<<", "<<len<<", "<<limg0.Size(0)<<", "<<pos<<", "<<value<<std::endl;
@@ -289,7 +308,7 @@ float TomoCenter::LeastSquareCenter()
         size_t pos=0;
         for (size_t i=1; i<2*len; i++)
             if (corr[i]<corr[pos]) pos=i;
-        double value=0.5*((static_cast<double>(len)-static_cast<double>(pos))+(static_cast<double>(limg0.Size(0))));
+        double value=axisPosition(limg0.Size(0),len,pos);
 
         if (bSavePoints)
             cogfile<<y<<", "<<len<<", "<<limg0.Size(0)<<", "<<pos<<", "<<value<<std::endl;

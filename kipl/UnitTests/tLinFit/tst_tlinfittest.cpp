@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <numeric>
+#include <vector>
 
 namespace {
 // Relative comparison of the Qt Test version (was a qFuzzyCompare overload with qAbs/qMin)
@@ -83,4 +85,22 @@ TEST(TLinFitTest, testCalls)
 
     kipl::math::LinearLSFit(x,y,5,&m,&k,&R2,0.6);
     std::cout<<"m="<<m<<", k="<<k<<", R2"<<R2<<std::endl;
+}
+
+// Many points with the same distance to the line, e.g. all on the line
+TEST(TLinFitTest, testFractionEqualDistances)
+{
+    std::vector<double> x(40), y(40,3.0);
+    std::iota(x.begin(),x.end(),0.0);
+    double m = 0.0, k = 1.0, R2 = 0.0;
+    kipl::math::LinearLSFit(x.data(),y.data(),40,&m,&k,&R2,0.9);
+    EXPECT_NEAR(m,3.0,1.0e-9);
+    EXPECT_NEAR(k,0.0,1.0e-9);
+
+    // Two outliers are skipped
+    y[5]  = 50.0;
+    y[30] = -40.0;
+    kipl::math::LinearLSFit(x.data(),y.data(),40,&m,&k,&R2,0.9);
+    EXPECT_NEAR(m,3.0,1.0e-9);
+    EXPECT_NEAR(k,0.0,1.0e-9);
 }
