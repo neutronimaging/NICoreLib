@@ -6,10 +6,12 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
-## Unreleased
+## 4.7.1 — 2026-12-31
 
-**The center of rotation from `TomoCenter` changes.** Centers from the method *Least square* are 0.5 pixels lower than before.
-Do not correct centers from earlier versions by hand and by this version. The interface is unchanged.
+Bug fix release (#42). The interface is unchanged.
+
+**The center of rotation from `TomoCenter` changes.** Centers from the method *Least square* are 0.5 pixels lower than
+before. If you corrected the centers of earlier versions by hand, do not do it any more.
 
 ### Fixed
 
