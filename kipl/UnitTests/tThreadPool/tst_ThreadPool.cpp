@@ -225,6 +225,8 @@ TEST(TestThreadPool, test_ParallelFor_Exception)
                     ++calls;
                     if (first==3)
                         throw std::runtime_error("block 3");
+                    // Otherwise the other threads may finish all blocks while the system pauses the one that throws
+                    std::this_thread::sleep_for(std::chrono::microseconds(10));
                 });
                 FAIL() << "no exception";
             }
@@ -233,6 +235,8 @@ TEST(TestThreadPool, test_ParallelFor_Exception)
                 EXPECT_STREQ(e.what(),"block 3");
             }
             EXPECT_LT(calls.load(),100000UL); // the remaining blocks are not started
+            if (threads==1u)
+                EXPECT_EQ(calls.load(),4UL);
         }
 
         // The pool can be used again
