@@ -26,6 +26,7 @@
 #include <StripeFilter.h>
 #include <ReferenceImageCorrection.h>
 #include <ReplaceUnderexposed.h>
+#include <tomocenter.h>
 
 // PixelInfo and the MorphSpotClean tests were identical copies of those in tSpotCleaners (same code, same
 // TestData image) and are only kept there.
@@ -745,6 +746,89 @@ TEST_F(TestImagingAlgorithms, RefImgCorrection_NoSignal)
 
     for (size_t i=0; i<img.Size(); ++i)
         ASSERT_NEAR(img[i],std::log(1000.0f),1e-5f) << "pixel " << i;
+}
+
+// Projections at 0 and 180 degrees of a spot 8 pixels from the axis; the axis is at center-tan(tilt)*(y-pivot), as pixel index
+static std::pair<kipl::base::TImage<float,2>,kipl::base::TImage<float,2>>
+centerProjections(size_t cols, size_t rows, double center, double tilt = 0.0, double pivot = 0.0)
+{
+    kipl::base::TImage<float,2> p0({cols,rows}), p180({cols,rows});
+    for (size_t y=0; y<rows; ++y)
+    {
+        const double axis = center-std::tan(tilt*std::acos(-1.0)/180.0)*(static_cast<double>(y)-pivot);
+        for (size_t x=0; x<cols; ++x)
+        {
+            const double d = static_cast<double>(x)-axis;
+            p0[y*cols+x]   = static_cast<float>(std::exp(-0.02*(d-8.0)*(d-8.0)));
+            p180[y*cols+x] = static_cast<float>(std::exp(-0.02*(d+8.0)*(d+8.0)));
+        }
+    }
+    return {p0,p180};
+}
+
+TEST_F(TestImagingAlgorithms, TomoCenter_Position)
+{
+    using ImagingAlgorithms::TomoCenter;
+    for (auto method : {TomoCenter::leastSquare, TomoCenter::correlation})
+        for (size_t cols : {180UL,181UL})
+            for (double axis : {80.0,89.5,90.0,97.5})
+            {
+                SCOPED_TRACE("method "+std::to_string(method)+", width "+std::to_string(cols)+", axis "+std::to_string(axis));
+                auto [p0,p180] = centerProjections(cols,20UL,axis);
+                TomoCenter estimator;
+                double center = 0.0, tilt = 0.0, pivot = 0.0;
+                estimator.estimate(p0,p180,method,{0UL,0UL,cols,20UL},false,center,tilt,pivot);
+                EXPECT_NEAR(center,axis,1.0e-9); // The matches are whole pixels, i.e. half pixels for the axis
+
+                // Relative to the ROI
+                estimator.estimate(p0,p180,method,{10UL,5UL,cols,15UL},false,center,tilt,pivot);
+                EXPECT_NEAR(center,axis-10.0,1.0e-9);
+            }
+}
+
+TEST_F(TestImagingAlgorithms, TomoCenter_Tilt)
+{
+    using ImagingAlgorithms::TomoCenter;
+    const double tanTo = std::acos(-1.0)/180.0;
+    for (auto method : {TomoCenter::leastSquare, TomoCenter::correlation})
+        for (double tilt : {-2.0,0.0,1.0})
+        {
+            SCOPED_TRACE("method "+std::to_string(method)+", tilt "+std::to_string(tilt));
+            auto [p0,p180] = centerProjections(200UL,200UL,95.0,tilt,60.0);
+            TomoCenter estimator;
+            estimator.setFraction(1.0);
+            double center = 0.0, angle = 0.0, pivot = 0.0;
+            estimator.estimate(p0,p180,method,{0UL,0UL,200UL,200UL},true,center,angle,pivot);
+            EXPECT_NEAR(angle,tilt,0.05);
+            for (double y : {0.0,100.0,199.0})
+            {
+                const double axis = 95.0-std::tan(tilt*tanTo)*(y-60.0);
+                EXPECT_NEAR(center-std::tan(angle*tanTo)*(y-pivot),axis,0.2) << "line " << y;
+                EXPECT_NEAR(estimator.center(y),axis,0.2) << "line " << y;
+            }
+        }
+}
+
+// A wide sample with strong signal on one side: the plain product of the lines has its maximum elsewhere
+TEST_F(TestImagingAlgorithms, TomoCenter_StrongSignalOnOneSide)
+{
+    using ImagingAlgorithms::TomoCenter;
+    const size_t cols = 240UL, rows = 4UL;
+    const double axis = 118.5;
+    const auto sample = [](double x) { return (std::abs(x)<70.0 ? 1.0+0.012*x : 0.0)+0.3*std::exp(-0.05*(x-10.0)*(x-10.0)); };
+    kipl::base::TImage<float,2> p0({cols,rows}), p180({cols,rows});
+    for (size_t i=0; i<p0.Size(); ++i)
+    {
+        p0[i]   = static_cast<float>(sample(static_cast<double>(i%cols)-axis));
+        p180[i] = static_cast<float>(sample(axis-static_cast<double>(i%cols)));
+    }
+    for (auto method : {TomoCenter::leastSquare, TomoCenter::correlation})
+    {
+        TomoCenter estimator;
+        double center = 0.0, tilt = 0.0, pivot = 0.0;
+        estimator.estimate(p0,p180,method,{0UL,0UL,cols,rows},false,center,tilt,pivot);
+        EXPECT_NEAR(center,axis,1.0e-9) << "method " << method;
+    }
 }
 
 TEST_F(TestImagingAlgorithms, ProjSeriesCorr_Enums)

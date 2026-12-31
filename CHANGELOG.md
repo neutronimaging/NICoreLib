@@ -6,6 +6,19 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+**The center of rotation from `TomoCenter` changes.** Centers from the method *Least square* are 0.5 pixels lower than before.
+Do not correct centers from earlier versions by hand and by this version. The interface is unchanged.
+
+### Fixed
+
+* `TomoCenter`: the center is the pixel index that MuhRec's back-projectors need. *Least square* gave a center 0.5 pixels
+  too high. *Correlation* gave the mirrored center (109.5 instead of 90 in an image with 200 columns) and the wrong sign of
+  the tilt; it also used the product of the lines without normalization, which prefers strong signals to matching lines.
+* `LinearLSFit` with a fraction of the points read outside its data if several points had the same distance to the line, for
+  example if all lines of an image gave the same center.
+
 ## 4.7.0 — 2026-12-30
 
 `ThreadPool::parallel_for` (#37), its first use in `ReferenceImageCorrection` instead of OpenMP (#35), and fixes of an endless

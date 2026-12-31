@@ -105,7 +105,7 @@ void LinearLSFit(T *x, S *y, int N, double *m, double *k, double *R2, double fra
     LinearLSFit(x,y,N,m,k,R2);
 
 
-    std::map< double,std::pair<double,double> > sorted;
+    std::multimap< double,std::pair<double,double> > sorted; // Several points may have the same distance to the line
     if ((fraction<0.0) || (1.0<fraction))
         throw kipl::base::KiplException("Fraction outside the interval [0,1]",__FILE__,__LINE__);
 
