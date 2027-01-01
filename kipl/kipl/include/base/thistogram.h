@@ -54,6 +54,7 @@ int KIPLSHARED_EXPORT Histogram(const float * const data,
 /// \param hi Upper bound of the bins. Values greater than this bound are counted in the last bin
 /// \note If lo==hi the histogram will be using min and max intensity as interval.
 /// \param pAxis optional bin axis value array, must be preallocated. Not considered if nullptr
+/// \note Experimental: test code to explore faster ways to calculate the histogram. Use Histogram() instead.
 /// \returns Always 0
 int KIPLSHARED_EXPORT HistogramOpt(const float * const data,
                                 size_t Ndata,
