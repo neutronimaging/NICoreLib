@@ -34,6 +34,9 @@ FFTBase::FFTBase(const std::vector<size_t> &_dims) :
 
 FFTBase::~FFTBase()
 {
+    // FFTW allows only one thread at a time to make or destroy plans
+    std::lock_guard<std::mutex> lock(fftMutex);
+
 	if (r2cPlan)
 		fftw_destroy_plan(r2cPlan);	
 		

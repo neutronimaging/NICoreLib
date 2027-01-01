@@ -19,6 +19,13 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
   NICoreLib did not use it. It selected the version of MuhRec's back-projector, which only has threads now. Programs that use
   the enum, such as MuhRec up to 4.6.1, do not compile with this version.
 
+### Fixed
+
+* `FFTBase` and `FFTBaseFloat`: programs that use FFT objects in several threads could crash, because the plans of FFTW were
+  destroyed without the lock.
+* `TMedianFilter`: crash if the image was smaller than the filter, for example 3x40 pixels with a 5x5 filter
+  (neutronimaging/imagingsuite#422). The results for larger images do not change.
+
 ## 4.7.1 — 2026-12-31
 
 Bug fix release (#42). The interface is unchanged.

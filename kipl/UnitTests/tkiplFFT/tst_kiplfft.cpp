@@ -1,6 +1,10 @@
 // GoogleTest version of the former Qt Test program (same test names and checks).
 #include <nicore_test.h>
 
+#include <algorithm>
+#include <atomic>
+#include <complex>
+#include <functional>
 #include <iostream>
 
 // add necessary includes here
@@ -179,4 +183,56 @@ TEST_F(kiplFFT, test_FFTfloatInThreads)
     timer.Toc();
 
     std::cout << timer.elapsedTime() << std::endl;
+}
+
+// FFTW only allows one thread at a time to make or destroy plans. The FFT classes must lock both, or this test crashes:
+// new threads in each round make, use and destroy their own FFT object at the same time. Shorter signals or fewer
+// threads show the error less often.
+template <class FFT, class T>
+static size_t countWrongTransforms(const std::vector<T> &data, double tolerance)
+{
+    std::vector<std::complex<T>> reference(data.size());
+    {
+        std::vector<T> input(data);
+        FFT fft({input.size()});
+        fft(input.data(),reference.data());
+    }
+
+    std::atomic<size_t> nWrong{0};
+    for (size_t round=0; round<200; ++round)
+    {
+        std::vector<std::thread> threads;
+        for (size_t i=0; i<16; ++i)
+        {
+            threads.emplace_back([&]
+            {
+                std::vector<T> input(data);
+                std::vector<std::complex<T>> res(data.size());
+                FFT fft({input.size()});
+                fft(input.data(),res.data());
+
+                for (size_t k=0; k<=data.size()/2; ++k)
+                    if (!(std::abs(res[k]-reference[k])<=tolerance))
+                    {
+                        ++nWrong;
+                        break;
+                    }
+            });
+        }
+
+        for (auto &thread : threads)
+            thread.join();
+    }
+
+    return nWrong;
+}
+
+TEST_F(kiplFFT, test_FFTdoubleRepeatedInThreads)
+{
+    EXPECT_EQ((countWrongTransforms<kipl::math::fft::FFTBase,double>(ddata,1e-7)),0u);
+}
+
+TEST_F(kiplFFT, test_FFTfloatRepeatedInThreads)
+{
+    EXPECT_EQ((countWrongTransforms<kipl::math::fft::FFTBaseFloat,float>(fdata,1e-1)),0u);
 }
