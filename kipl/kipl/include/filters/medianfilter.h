@@ -31,7 +31,8 @@ namespace kipl { namespace filters {
 		/// \param img The source image and result
 		/// \param edgeStyle Processing style for the image edges
 		///
-		/// \note Edge processing solved by assigning outside locations to edge value
+		/// \note Locations outside the image get the values of the image mirrored at its edges, also if the image is smaller
+		/// than the filter. edgeStyle is not used.
 		virtual kipl::base::TImage<T,nDims> operator() (kipl::base::TImage<T,nDims> &src, const FilterBase::EdgeProcessingStyle edgeStyle=FilterBase::EdgeZero);
 
 		/// \brief Creates a median filter 

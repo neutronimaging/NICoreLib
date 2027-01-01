@@ -6,6 +6,15 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+### Fixed
+
+* `FFTBase` and `FFTBaseFloat`: programs that use FFT objects in several threads could crash, because the plans of FFTW were
+  destroyed without the lock.
+* `TMedianFilter`: crash if the image was smaller than the filter, for example 3x40 pixels with a 5x5 filter
+  (neutronimaging/imagingsuite#422). The results for larger images do not change.
+
 ## 4.7.1 — 2026-12-31
 
 Bug fix release (#42). The interface is unchanged.

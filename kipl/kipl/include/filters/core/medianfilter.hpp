@@ -75,6 +75,28 @@ int TMedianFilter<T,nDims>::ExtractNeighborhood(kipl::base::TImage<T,nDims> &src
 
 	T * pImg=src.GetLinePtr(pos[1])+pos[0];
 
+	if (((edgeinfo & 3)==3) || ((edgeinfo & 12)==12))
+	{
+		// The kernel reaches outside the image on opposite sides: the code below mirrors only once and only at one side.
+		// Here, the positions are mirrored as often as needed (-1 -> 0, n -> n-1).
+		auto mirrored = [](int pos, int n)
+		{
+			while (pos<0 || n<=pos)
+				pos = pos<0 ? -pos-1 : 2*n-1-pos;
+			return pos;
+		};
+
+		const int kernel0 = static_cast<int>(this->nKernelDims[0]);
+		const int kernel1 = static_cast<int>(this->nKernelDims[1]);
+		for (int y=0; y<kernel1; y++) {
+			T const * const pLine = src.GetLinePtr(mirrored(iPos1+y-nHalfKernel[1],size1));
+			for (int x=0; x<kernel0; x++)
+				data[y*kernel0+x]=pLine[mirrored(iPos0+x-nHalfKernel[0],size0)];
+		}
+
+		return edgeinfo;
+	}
+
 	memset(data,0,this->nKernelDims[0]*this->nKernelDims[1]*sizeof(T));
     // const size_t paceZ  = 2 < nDims ? src.Size(1)*src.Size(0) : 0;
 
@@ -86,9 +108,6 @@ int TMedianFilter<T,nDims>::ExtractNeighborhood(kipl::base::TImage<T,nDims> &src
 	case 2: // right
 		endX=static_cast<int>(src.Size(0)-pos[0]);
 		break;
-	case 3: // invalid
-		throw kipl::base::KiplException("Invalid edge code (3) in median filter",__FILE__,__LINE__);
-		break;
 	case 4: // top
 		startY=-pos[1];
 		break;
@@ -99,9 +118,6 @@ int TMedianFilter<T,nDims>::ExtractNeighborhood(kipl::base::TImage<T,nDims> &src
 	case 6: // top + right
 		endX=static_cast<int>(src.Size(0)-pos[0]);
 		startY=-pos[1];
-		break;
-	case 7: // invalid
-		throw kipl::base::KiplException("Invalid edge code (7) in median filter",__FILE__,__LINE__);
 		break;
 	case 8: // bottom
 		endY=static_cast<int>(src.Size(1)-pos[1]);
@@ -117,7 +133,7 @@ int TMedianFilter<T,nDims>::ExtractNeighborhood(kipl::base::TImage<T,nDims> &src
 	}
 
 	for (int y = startY; y<endY; y++) {
-		T *d=pImg+y*src.Size(0);
+		T *d=pImg+static_cast<ptrdiff_t>(y)*size0;
 		for (int x = startX; x<endX; x++) {
 			int dpos=(y+nHalfKernel[1])*this->nKernelDims[0]+(x+nHalfKernel[0]);
 			data[dpos]=d[x];

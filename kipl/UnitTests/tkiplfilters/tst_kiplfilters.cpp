@@ -101,6 +101,59 @@ TEST_F(KiplFilters, test_MedianFilter)
         NICORE_COMPARE(res_single[i],res_parallel[i]);
 }
 
+// Position of a pixel outside the image, mirrored at the edges as often as needed: -1 -> 0, n -> n-1
+static ptrdiff_t mirrored(ptrdiff_t pos, ptrdiff_t n)
+{
+    while (pos<0 || n<=pos)
+        pos = pos<0 ? -pos-1 : 2*n-1-pos;
+
+    return pos;
+}
+
+// imagingsuite#422: the filter crashed if the image was smaller than the filter
+TEST_F(KiplFilters, test_MedianFilterSmallImages)
+{
+    const std::vector<std::vector<size_t>> imageSizes = {{1,1},{2,2},{3,3},{3,40},{40,3},{1,40},{40,1},{4,4},{5,5},{3,7},{20,17}};
+    const std::vector<std::vector<size_t>> kernelSizes = {{3,3},{5,5},{5,3},{11,11},{51,1},{1,51}};
+
+    for (const auto &dims : imageSizes)
+    {
+        kipl::base::TImage<float,2> img(dims);
+        for (size_t i=0; i<img.Size(); ++i)
+            img[i]=static_cast<float>((i*7919)%1009);
+
+        const ptrdiff_t nx=static_cast<ptrdiff_t>(dims[0]);
+        const ptrdiff_t ny=static_cast<ptrdiff_t>(dims[1]);
+
+        for (const auto &kernel : kernelSizes)
+        {
+            const ptrdiff_t hx=static_cast<ptrdiff_t>(kernel[0]/2);
+            const ptrdiff_t hy=static_cast<ptrdiff_t>(kernel[1]/2);
+
+            kipl::filters::TMedianFilter<float,2> med(kernel);
+            for (auto algorithm : {kipl::filters::MedianAlg_HeapSortMedian, kipl::filters::MedianAlg_HeapSortMedianSTL})
+            {
+                med.medianAlgorithm = algorithm;
+                auto res = med(img,kipl::filters::FilterBase::EdgeZero);
+
+                for (ptrdiff_t y=0; y<ny; ++y)
+                    for (ptrdiff_t x=0; x<nx; ++x)
+                    {
+                        std::vector<float> values;
+                        for (ptrdiff_t j=-hy; j<=hy; ++j)
+                            for (ptrdiff_t i=-hx; i<=hx; ++i)
+                                values.push_back(img[mirrored(y+j,ny)*nx+mirrored(x+i,nx)]);
+
+                        std::nth_element(values.begin(),values.begin()+values.size()/2,values.end());
+                        ASSERT_EQ(values[values.size()/2],res[y*nx+x])
+                            << "image " << nx << "x" << ny << ", kernel " << kernel[0] << "x" << kernel[1]
+                            << ", algorithm " << algorithm << ", pixel (" << x << "," << y << ")";
+                    }
+            }
+        }
+    }
+}
+
 TEST_F(KiplFilters, benchmark_MedianFilterSingle)
 {
     kipl::base::TImage<float,2> img;
