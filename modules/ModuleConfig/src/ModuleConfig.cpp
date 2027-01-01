@@ -4,6 +4,7 @@
 #include "../include/ModuleConfig.h"
 #include "../include/ModuleException.h"
 #include "../include/modulelibnamemanager.h"
+#include "xmltext.h"
 #include <sstream>
 #include <iomanip>
 
@@ -28,8 +29,8 @@ const std::string ModuleConfig::WriteXML(int indent)
 
     kipl::strings::filenames::CheckPathSlashes(m_sSharedObject,false);
 	str<<std::setw(indent)<<" "<<"<module>\n"
-		<<std::setw(indent+4)<<" "<<"<modulename>"<<m_sModule<<"</modulename>\n"
-        <<std::setw(indent+4)<<" "<<"<sharedobject>"<<m_NameManager.stripLibName(m_sSharedObject)<<"</sharedobject>\n"
+		<<std::setw(indent+4)<<" "<<"<modulename>"<<xmlText(m_sModule)<<"</modulename>\n"
+        <<std::setw(indent+4)<<" "<<"<sharedobject>"<<xmlText(m_NameManager.stripLibName(m_sSharedObject))<<"</sharedobject>\n"
         <<std::setw(indent+4)<<" "<<"<active>"<<(m_bActive ? "true":"false")<<"</active>\n"
         <<std::setw(indent+4)<<" "<<"<threading>"<<(m_bThreading ? "true":"false")<<"</threading>\n";
 
@@ -38,7 +39,7 @@ const std::string ModuleConfig::WriteXML(int indent)
 		std::map<std::string,std::string>::iterator it;
 
         for (auto &parameter :parameters) {
-            str<<std::setw(indent+8)<<" "<<"<"<<parameter.first<<">"<<parameter.second<<"</"<<parameter.first<<">\n";
+            str<<std::setw(indent+8)<<" "<<"<"<<parameter.first<<">"<<xmlText(parameter.second)<<"</"<<parameter.first<<">\n";
 		}
 
 		str<<std::setw(indent+4)<<" "<<"</parameters>\n";
