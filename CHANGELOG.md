@@ -6,6 +6,16 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
+## Unreleased
+
+### Fixed
+
+* `ConfigBase::LoadConfigFile`: crash if the operator, instrument, project number or sample in the file is empty, or has a
+  character that is not valid in XML, such as `&`. MuhRec crashed at every start after a reconstruction with such a text.
+  Files with invalid characters now give a `ModuleException`; empty texts are read as empty texts.
+* `ConfigBase::cUserInformation::WriteXML` and `ModuleConfig::WriteXML` encode `&`, `<`, `>` and quotation marks, so that the file
+  can be read again.
+
 ## 4.8.0 — 2027-01-01
 
 Fixes of two crashes (#46), and a setting that is not used any more is removed (#41).

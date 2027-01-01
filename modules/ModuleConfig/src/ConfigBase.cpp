@@ -3,6 +3,7 @@
 #include "../include/ModuleConfig_global.h"
 #include "../include/ConfigBase.h"
 #include "../include/ModuleException.h"
+#include "xmltext.h"
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
@@ -142,37 +143,34 @@ void ConfigBase::ParseUserInformation(xmlTextReaderPtr reader)
             if (value!=nullptr)
 	        	sValue=reinterpret_cast<const char *>(value);
 	        else
-	        	sValue="Empty";
+	        	sValue="";
 	        sName=reinterpret_cast<const char *>(name);
 
 	        if (sName=="operator") {
-				UserInformation.sOperator=reinterpret_cast<const char *>(value);
+				UserInformation.sOperator=sValue;
 	        }
 
 	        if (sName=="instrument") {
-				UserInformation.sInstrument=reinterpret_cast<const char *>(value);
+				UserInformation.sInstrument=sValue;
 	        }
 
 			if (sName=="projectnumber") {
-				UserInformation.sProjectNumber=reinterpret_cast<const char *>(value);
+				UserInformation.sProjectNumber=sValue;
 	        }
 
 			if (sName=="sample") {
-				UserInformation.sSample=reinterpret_cast<const char *>(value);
+				UserInformation.sSample=sValue;
 	        }
 
 			if (sName=="comment") {
-                if (value!=nullptr)
-					UserInformation.sComment=reinterpret_cast<const char *>(value);
+                    UserInformation.sComment=sValue;
 	        }
             if (sName=="date") {
-                if (value!=nullptr)
-                    UserInformation.sDate=reinterpret_cast<const char *>(value);
+                    UserInformation.sDate=sValue;
             }
 
             if (sName=="version") {
-                if (value!=nullptr)
-                    UserInformation.sVersion=reinterpret_cast<const char *>(value);
+                    UserInformation.sVersion=sValue;
             }
 		}
         ret = xmlTextReaderRead(reader);
@@ -227,13 +225,13 @@ std::string ConfigBase::cUserInformation::WriteXML(int indent)
 	ostringstream str;
 
     str<<setw(indent)  <<" "<<"<userinformation>"<<std::endl;
-		str<<setw(indent+4)  <<" "<<"<operator>"<<sOperator<<"</operator>\n";
-		str<<setw(indent+4)  <<" "<<"<instrument>"<<sInstrument<<"</instrument>\n";
-		str<<setw(indent+4)  <<" "<<"<projectnumber>"<<sProjectNumber<<"</projectnumber>\n";
-		str<<setw(indent+4)  <<" "<<"<sample>"<<sSample<<"</sample>\n";
-		str<<setw(indent+4)  <<" "<<"<comment>"<<sComment<<"</comment>\n";
-        str<<setw(indent+4)  <<" "<<"<date>"<<sDate<<"</date>\n";
-        str<<setw(indent+4)  <<" "<<"<version>"<<sVersion<<"</version>\n";
+		str<<setw(indent+4)  <<" "<<"<operator>"<<xmlText(sOperator)<<"</operator>\n";
+		str<<setw(indent+4)  <<" "<<"<instrument>"<<xmlText(sInstrument)<<"</instrument>\n";
+		str<<setw(indent+4)  <<" "<<"<projectnumber>"<<xmlText(sProjectNumber)<<"</projectnumber>\n";
+		str<<setw(indent+4)  <<" "<<"<sample>"<<xmlText(sSample)<<"</sample>\n";
+		str<<setw(indent+4)  <<" "<<"<comment>"<<xmlText(sComment)<<"</comment>\n";
+        str<<setw(indent+4)  <<" "<<"<date>"<<xmlText(sDate)<<"</date>\n";
+        str<<setw(indent+4)  <<" "<<"<version>"<<xmlText(sVersion)<<"</version>\n";
     str<<setw(indent)  <<" "<<"</userinformation>"<<std::endl;
 
 	return str.str();

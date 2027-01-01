@@ -3,11 +3,14 @@
 // until 2026-12 three tests used ReconConfig from imagingsuite's ReconFramework (its cases belong in tReconConfig).
 #include <nicore_test.h>
 
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <list>
 #include <string>
 #include <vector>
 
+#include <ModuleConfig.h>
 #include <ModuleException.h>
 #include <modulelibnamemanager.h>
 #include <strings/filenames.h>
@@ -335,3 +338,71 @@ TEST(ConfigBaseTest, testLibNameManagerLinux)
     }
 }
 
+namespace {
+/// Writes the user information to a configuration file and reads it back
+ConfigBase::cUserInformation writeAndRead(ConfigBase::cUserInformation info, const std::string &fileName)
+{
+    std::ofstream(fileName) << "<dummyconfig>\n" << info.WriteXML(4) << "</dummyconfig>\n";
+    DummyConfig config;
+    config.LoadConfigFile(fileName,"dummyconfig");
+    std::filesystem::remove(fileName);
+    return config.UserInformation;
+}
+
+ConfigBase::cUserInformation userInformation(const std::string &text)
+{
+    ConfigBase::cUserInformation info;
+    for (auto value : {&info.sOperator,&info.sInstrument,&info.sProjectNumber,&info.sSample,&info.sComment,&info.sDate,&info.sVersion})
+        *value = text;
+    return info;
+}
+}
+
+// Empty texts, texts with characters that have a meaning in XML and letters outside ASCII
+TEST(ConfigBaseTest, testUserInformationInFile)
+{
+    for (const std::string text : {"A text","","Lead & steel, d<5 mm > \"3\" 'x' &amp;","Z\xC3\xBCrich"})
+    {
+        const auto info = writeAndRead(userInformation(text),"testUserInformationInFile.xml");
+        EXPECT_EQ(info.sOperator,text);
+        EXPECT_EQ(info.sInstrument,text);
+        EXPECT_EQ(info.sProjectNumber,text);
+        EXPECT_EQ(info.sSample,text);
+        EXPECT_EQ(info.sComment,text);
+        EXPECT_EQ(info.sDate,text);
+        EXPECT_EQ(info.sVersion,text);
+    }
+}
+
+// Files of earlier versions can have a text that is not valid in XML: an exception, no crash
+TEST(ConfigBaseTest, testInvalidUserInformation)
+{
+    const std::string fileName = "testInvalidUserInformation.xml";
+    for (const std::string name : {"operator","instrument","projectnumber","sample","comment"})
+        for (const std::string text : {"Lead & steel","d<5 mm"})
+        {
+            std::ofstream(fileName) << "<dummyconfig>\n<userinformation>\n<" << name << ">" << text << "</" << name << ">\n</userinformation>\n</dummyconfig>\n";
+            DummyConfig config;
+            EXPECT_THROW(config.LoadConfigFile(fileName,"dummyconfig"),ModuleException) << name << ": " << text;
+        }
+    std::filesystem::remove(fileName);
+}
+
+TEST(ConfigBaseTest, testModuleParametersInFile)
+{
+    const std::string fileName = "testModuleParametersInFile.xml";
+    ModuleConfig module("","");
+    module.m_sModule  = "AModule";
+    module.parameters = {{"mask","data & more <1>_####.tif"},{"number","5"}};
+    std::ofstream(fileName) << module.WriteXML(0);
+
+    ModuleConfig result("","");
+    xmlTextReaderPtr reader = xmlReaderForFile(fileName.c_str(),nullptr,0);
+    ASSERT_NE(reader,nullptr);
+    ASSERT_EQ(xmlTextReaderRead(reader),1);
+    result.ParseModule(reader);
+    xmlFreeTextReader(reader);
+    std::filesystem::remove(fileName);
+    EXPECT_EQ(result.m_sModule,module.m_sModule);
+    EXPECT_EQ(result.parameters,module.parameters);
+}
