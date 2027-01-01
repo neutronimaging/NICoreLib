@@ -6,7 +6,13 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
-## Unreleased
+## 4.8.1 — 2027-01-01
+
+Bug fix release (#63). The interface is unchanged.
+
+**MuhRec up to 4.7.0 crashes at every start** if the sample, operator or instrument name was empty, or had an `&`, in the last
+reconstruction. This version has the fix; MuhRec gets it when it is built with 4.8.1. Until then, delete the file
+`.imagingtools/CurrentRecon.xml` in the home folder.
 
 ### Fixed
 
