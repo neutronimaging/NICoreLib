@@ -7,6 +7,7 @@
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
+#include <memory>
 
 #include <utilities/TimeDate.h>
 #include <strings/miscstring.h>
@@ -49,14 +50,15 @@ const ConfigBase & ConfigBase::operator=(const ConfigBase &config)
 
 void ConfigBase::LoadConfigFile(std::string configfile, std::string ProjectName)
 {
-    xmlTextReaderPtr reader;
     const xmlChar *name;
     int ret;
     std::string sName;
     std::ostringstream msg;
 
     modules.clear();
-    reader = xmlReaderForFile(configfile.c_str(), nullptr, 0);
+    // Closes the file also after an exception
+    const std::unique_ptr<xmlTextReader,decltype(&xmlFreeTextReader)> file(xmlReaderForFile(configfile.c_str(), nullptr, 0),&xmlFreeTextReader);
+    xmlTextReaderPtr reader = file.get();
     if (reader != nullptr)
     {
     	ret = xmlTextReaderRead(reader);
@@ -104,7 +106,6 @@ void ConfigBase::LoadConfigFile(std::string configfile, std::string ProjectName)
         	}
             ret = xmlTextReaderRead(reader);
         }
-        xmlFreeTextReader(reader);
         if (ret != 0)
         {
         	std::stringstream str;

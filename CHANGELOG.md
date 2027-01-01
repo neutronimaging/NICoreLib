@@ -15,6 +15,8 @@ Add new changes under an *Unreleased* heading at the top; it gets the version an
   Files with invalid characters now give a `ModuleException`; empty texts are read as empty texts.
 * `ConfigBase::cUserInformation::WriteXML` and `ModuleConfig::WriteXML` encode `&`, `<`, `>` and quotation marks, so that the file
   can be read again.
+* `ConfigBase::LoadConfigFile` closes the file if it stops with an exception. On Windows the file could not be changed or deleted
+  until the program ended.
 
 ## 4.8.0 — 2027-01-01
 
