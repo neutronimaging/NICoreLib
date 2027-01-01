@@ -6,7 +6,12 @@ before 2026-11-27 is the `core/` directory of [imagingsuite](https://github.com/
 
 Add new changes under an *Unreleased* heading at the top; it gets the version and date when the release is tagged.
 
-## Unreleased
+## 4.8.0 — 2027-01-01
+
+Fixes of two crashes (#46), and a setting that is not used any more is removed (#41).
+
+**The interface changes:** `kipl::base::eThreadingMethod` is removed. MuhRec up to 4.6.1 does not compile with this version; to
+build these versions from source, use NICoreLib 4.7.1 or older. MuhRec 4.7.0 and NIGUILib 4.6.1 compile without changes.
 
 ### Changed
 
